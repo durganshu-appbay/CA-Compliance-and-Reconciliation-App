@@ -2,7 +2,7 @@
 
 ## Current step
 
-Step 3 of 6 (Spec 1) is merged, with its UI work (PRs #4 to #12) and document uploads (PR #13).
+Step 3 of 6 (Spec 1) is merged, with its UI work (PRs #4 to #12), uploads (#13) and fixes (#14, #15).
 Testing goes on; the CA checklist covers uploads (section 7).
 
 ## Done
@@ -20,10 +20,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - Spec 1 "done when" (1.8): five profiles give their forms, calendar, backlog, documents (Go tests)
 - 2026-12-23 UI (PRs #9 to #12): theme, sidebar shell with URLs, onboarding Save with follow-ups
   shown before it, typed dates, calendar sorting and filters, read-only Details with Edit
-- 2026-12-23 Document uploads (PR #13): migration 00009, files in CA_DOCUMENTS_DIR
-  behind a Store interface, type checked from content, 25 MB, replace/remove keep history, audited
-- 2026-12-23 Fix (PR #14): a PAN the firm already has gives a field error, not 500
-- 2026-12-23 Fix (PR #15): a GSTIN listed twice in a new company gives a field error
+- 2026-12-23 Uploads (PR #13): files in CA_DOCUMENTS_DIR behind a Store; type checked; history kept
+- 2026-12-23 Fixes (PRs #14, #15): a repeated PAN or GSTIN gives a field error, not a 500
 
 ## In progress
 
