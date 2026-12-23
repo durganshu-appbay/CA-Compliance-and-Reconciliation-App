@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), and so is the UI refresh of its screens
-(PR #9). Fixes from the developer's first look (14 items) are in PR #10; the CA checklist matches them.
+Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), with its UI refresh (PR #9) and fixes
+(PR #10); `main` at 4ab3d75, CI green, no open PRs. Next is the developer's unit-testing round.
 
 ## Done
 
@@ -30,13 +30,14 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - From step 2: Tally XML is hand-written (needs one real TallyPrime pull); GSTR-1 mapping, match
   rules and GST state codes need a CA check; Windows service install not tried
 - Every rule, threshold, due date and document condition is "needs CA check"
+- CA checklist was updated from the code, not walked through in the app; counts may be off
 
 ## Next steps
 
-1. **Exact next step:** merge PR #10 once CI is green and the developer approves
-2. The developer's unit testing of Spec 1 (`go run ./tools/e2eserver`, http://localhost:8091)
-3. A CA confirms the rules, due dates, document list and the five profiles' expected results
-4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
+1. **Exact next step:** the developer's unit testing of Spec 1 with the CA checklist
+   (build `web`, `go run ./tools/e2eserver`, http://localhost:8091, sign in as `ca@e2e.test`)
+2. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
+3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
 ## Decisions
 
