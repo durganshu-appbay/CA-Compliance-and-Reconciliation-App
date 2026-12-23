@@ -3,8 +3,9 @@
 ## Current step
 
 Step 3 of 6 (Spec 1, company onboarding and form decision) is done: 3a to 3e are merged
-(PRs #4 to #8). Before step 4 the developer wants a round of unit testing. Step 2's real-Tally
-pull and the CA checks are still open (see In progress).
+(PRs #4 to #8; `main` at a112025, CI green on Linux and Windows, no open PRs). Before step 4 the
+developer wants a round of unit testing. Step 2's real-Tally pull and the CA checks are still
+open (see In progress).
 
 ## Done
 
@@ -35,7 +36,9 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** the developer's round of unit testing of Spec 1 (wait for their plan)
+1. **Exact next step:** the developer's round of unit testing of Spec 1. Waiting for them to say
+   how: working through the screens (`go run ./tools/e2eserver`, sign in as `ca@e2e.test`), or a
+   per-rule list of the Go test cases (`internal/onboarding/*_test.go`) for a CA to check
 2. A CA confirms the rules, due dates, document list and the five profiles' expected results
 3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
