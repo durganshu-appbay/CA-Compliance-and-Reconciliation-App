@@ -5,7 +5,7 @@
 Step 3 of 6: Spec 1, company onboarding and form decision. Plan approved 2026-12-23, built as
 five PRs in order: 3a company details, 3b onboarding questions, 3c which forms apply (rules),
 3d due dates, calendar and backlog, 3e required documents. 3a and 3b are merged (PRs #4, #5);
-3c is merged (PR #6); 3d is next. Step 2's real-Tally pull and CA check are still open.
+3c and 3d are merged (PRs #6, #7); 3e is next. Step 2's real-Tally pull and CA check are still open.
 
 ## Done
 
@@ -17,11 +17,12 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 3a company details (PR #4): plan 1.2 fields, field checks, missing list, audited
 - 2026-12-23 3b onboarding questions (PR #5): sections A to H as JSON, server-side conditions,
   answers saved on change and checked by type, audited
-- 2026-12-23 3c which forms apply (PR #6): 45-form catalogue with old and new income-tax numbers,
-  7 thresholds from the plan with effective dates, 34 rules (one per row of 1.4) as expr
-  conditions; each rule has a passing and a failing test at the plan's boundaries; the five test
-  profiles of 1.8 get exactly their expected forms; unanswered or valueless inputs give "cannot
-  decide" with what is awaited; Forms tab; company details' missing list now follows the answers
+- 2026-12-23 3c which forms apply (PR #6): 45 forms, 7 thresholds, 34 rules (1.4) each with a
+  passing and failing test; five 1.8 profiles get exactly their forms; "cannot decide" with reasons
+- 2026-12-23 3d due dates, calendar and backlog (PR #7): 47 due-date rules as data (23 with the
+  plan's dates, 24 stored without a value), extensions, forms already filed with acknowledgement
+  numbers (audited); calendar per company and GSTIN by filing frequency; backlog before the
+  onboarding month; all five profiles pass the September case; Calendar tab with "Record filing"
 
 ## In progress
 
@@ -32,13 +33,10 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 3d on branch `spec1/calendar`: due-date rules and extensions as data with
-   effective dates (values from plan 1.5; missing ones stored without a value and shown as
-   "cannot decide"); forms already filed (1.3 H) recorded per form and period; compliance
-   calendar per company and GSTIN; backlog from the start of the financial year to the
-   onboarding month; tests for the five profiles and the September case
-2. 3e required document list (1.6) as data, with "only if not in Tally" items left out for Tally users
-3. Tell the developer Spec 1 is done; then a round of unit testing (developer's request)
+1. **Exact next step:** 3e on branch `spec1/documents`: the required document list (1.6) as
+   data, tied to the answers and forms; "only if not in Tally" items left out for Tally users;
+   tests for the five profiles
+2. Tell the developer Spec 1 is done; then a round of unit testing (developer's request)
 
 ## Decisions
 
@@ -59,6 +57,9 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 3c: a rule applies when its condition is true; it "cannot decide" when false or not evaluable
   while a question it reads is unanswered (followed back through hidden questions) or a
   threshold has no value; otherwise it does not apply
+- 3d: the calendar lists what is due in the current financial year (including last year's annual
+  returns); backlog = due before the onboarding month and not recorded as filed; AOC-4 and MGT-7
+  use "Date of the last AGM" only when that AGM was after the year ended
 
 ## Open questions
 

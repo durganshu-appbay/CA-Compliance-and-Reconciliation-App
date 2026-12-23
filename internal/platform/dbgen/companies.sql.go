@@ -25,7 +25,7 @@ func (q *Queries) AddCompanyGSTIN(ctx context.Context, arg AddCompanyGSTINParams
 }
 
 const createCompany = `-- name: CreateCompany :one
-INSERT INTO companies (firm_id, legal_name, pan) VALUES ($1, $2, $3) RETURNING id, firm_id, legal_name, pan, trainee_id, manager_id, created_at, trade_name, cin, incorporation_date, tan, registered_address, registered_state, email, phone, accounting_software, books_up_to, auditor_name, auditor_firm_reg_no, auditor_email, version
+INSERT INTO companies (firm_id, legal_name, pan) VALUES ($1, $2, $3) RETURNING id, firm_id, legal_name, pan, trainee_id, manager_id, created_at, trade_name, cin, incorporation_date, tan, registered_address, registered_state, email, phone, accounting_software, books_up_to, auditor_name, auditor_firm_reg_no, auditor_email, version, onboarded_on
 `
 
 type CreateCompanyParams struct {
@@ -59,6 +59,7 @@ func (q *Queries) CreateCompany(ctx context.Context, arg CreateCompanyParams) (C
 		&i.AuditorFirmRegNo,
 		&i.AuditorEmail,
 		&i.Version,
+		&i.OnboardedOn,
 	)
 	return i, err
 }

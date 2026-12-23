@@ -136,12 +136,18 @@ function Checkboxes({ id, items, value, onChange, scroll }: {
   onChange: (v: string[]) => void
   scroll?: boolean
 }) {
+  // Local state, so a box shows its tick at once; the saved answer replaces it when the server replies.
+  const [checked, setChecked] = useState(value)
+  const toggle = (item: string, on: boolean) => {
+    const next = on ? [...checked, item] : checked.filter((v) => v !== item)
+    setChecked(next)
+    onChange(next)
+  }
   return (
     <div id={id} className={`grid gap-1 text-sm ${scroll ? 'max-h-48 overflow-y-auto rounded-md border p-2' : ''}`}>
       {items.map((it) => (
         <label key={it.value} className="flex items-center gap-2">
-          <input type="checkbox" checked={value.includes(it.value)}
-            onChange={(e) => onChange(e.target.checked ? [...value, it.value] : value.filter((v) => v !== it.value))} />
+          <input type="checkbox" checked={checked.includes(it.value)} onChange={(e) => toggle(it.value, e.target.checked)} />
           {it.label}
         </label>
       ))}

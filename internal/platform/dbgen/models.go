@@ -52,6 +52,7 @@ type Company struct {
 	AuditorFirmRegNo   string
 	AuditorEmail       string
 	Version            int32
+	OnboardedOn        pgtype.Date
 }
 
 type CompanyAnswer struct {
@@ -74,6 +75,19 @@ type CompanyDirector struct {
 	Designation string
 	Email       string
 	Mobile      string
+}
+
+type CompanyFiling struct {
+	ID          int64
+	FirmID      int64
+	CompanyID   int64
+	FormCode    string
+	Scope       string
+	PeriodStart pgtype.Date
+	AckNo       string
+	FiledOn     pgtype.Date
+	RecordedBy  int64
+	RecordedAt  pgtype.Timestamptz
 }
 
 type CompanyGstin struct {
@@ -104,6 +118,27 @@ type CompanySignatory struct {
 	Authorised bool
 	HasDsc     bool
 	DscExpiry  pgtype.Date
+}
+
+type DueDateExtension struct {
+	ID           int64
+	FormCode     string
+	PeriodStart  pgtype.Date
+	NewDueDate   pgtype.Date
+	Notification string
+}
+
+type DueDateRule struct {
+	ID            string
+	FormCode      string
+	Kind          string
+	Params        []byte
+	GstFrequency  string
+	Description   string
+	Source        string
+	EffectiveFrom pgtype.Date
+	EffectiveTo   pgtype.Date
+	CaChecked     bool
 }
 
 type FiledReturn struct {

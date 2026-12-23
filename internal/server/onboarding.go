@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 )
 
@@ -84,4 +85,35 @@ func (h handlers) getForms(w http.ResponseWriter, r *http.Request) {
 func today() time.Time {
 	now := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// getCalendar returns the company's compliance calendar for the current financial year.
+func (h handlers) getCalendar(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	v, err := h.Onboarding.Calendar(r.Context(), auth.UserFrom(r.Context()), id, today())
+	if err != nil {
+		onboardingError(w, r, err)
+		return
+	}
+	writeJSON(w, v)
+}
+
+// recordFiling records a return as filed, with its acknowledgement number.
+func (h handlers) recordFiling(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	var f onboarding.Filing
+	if !readJSON(w, r, &f) {
+		return
+	}
+	if err := h.Onboarding.RecordFiling(r.Context(), auth.UserFrom(r.Context()), id, f, today()); err != nil {
+		onboardingError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

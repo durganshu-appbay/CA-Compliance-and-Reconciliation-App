@@ -105,6 +105,29 @@ export type FormResult = {
 }
 export type FormsView = { asOf: string; forms: FormResult[]; notApplicable: number }
 
+// Compliance calendar (plan 1.5): returns due in the financial year.
+export type CalendarEntry = {
+  formCode: string
+  form: string
+  scope: string
+  period: string
+  periodStart: string
+  dueDate: string
+  extended: boolean
+  status: 'filed' | 'backlog' | 'overdue' | 'upcoming'
+  ackNo?: string
+  filedOn?: string
+  needsCaCheck: boolean
+}
+export type CalendarView = {
+  asOf: string
+  financialYear: string
+  onboardedOn: string
+  entries: CalendarEntry[]
+  ongoing: string[]
+  undecided: { formCode: string; form: string; scope: string; waitingFor: string[] }[]
+}
+
 export type Finding = {
   id: number
   kind: string
@@ -160,6 +183,9 @@ export const api = {
   saveAnswers: (id: number, answers: Record<string, AnswerValue>) =>
     request<OnboardingView>('PATCH', `/companies/${id}/onboarding`, { answers }),
   forms: (id: number) => request<FormsView>('GET', `/companies/${id}/forms`),
+  calendar: (id: number) => request<CalendarView>('GET', `/companies/${id}/calendar`),
+  recordFiling: (id: number, f: { formCode: string; scope: string; periodStart: string; ackNo: string; filedOn: string }) =>
+    request<void>('POST', `/companies/${id}/filings`, f),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
   tallyPull: (companyId: number, from: string, to: string) =>
