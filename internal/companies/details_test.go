@@ -164,6 +164,17 @@ func TestCreateRefusesAPANTheFirmAlreadyHas(t *testing.T) {
 	}
 }
 
+func TestCreateRefusesAGSTINListedTwice(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	_, err := f.s.CreateInFirm(ctx, f.trainee, "Shree Test Traders Pvt Ltd", "AAACS1234Q",
+		[]string{"27AAACS1234Q1Z5", "29AAACS1234Q1Z1", "27aaacs1234q1z5"})
+	var verr companies.ValidationError
+	if !errors.As(err, &verr) || verr["gstins.2"] != "27AAACS1234Q1Z5 is listed twice" || len(verr) != 1 {
+		t.Errorf("err = %v, want one field error on gstins.2", err)
+	}
+}
+
 func TestUpdateChecksFields(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)

@@ -77,6 +77,17 @@ func TestCreateCompanyRejectsADuplicatePAN(t *testing.T) {
 	}
 }
 
+func TestCreateCompanyRejectsAGSTINListedTwice(t *testing.T) {
+	h, _ := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
+	c := login(t, h)
+	rec := do(h, http.MethodPost, "/api/companies", `{"legalName":"Shree Test Traders Pvt Ltd","pan":"AAACS1234Q","gstins":["27AAACS1234Q1Z5","27AAACS1234Q1Z5"]}`, c)
+	var verr struct{ Errors map[string]string }
+	if err := json.NewDecoder(rec.Body).Decode(&verr); err != nil || rec.Code != http.StatusBadRequest ||
+		verr.Errors["gstins.1"] != "27AAACS1234Q1Z5 is listed twice" {
+		t.Errorf("create: %d %v %+v, want 400 with an error for gstins.1", rec.Code, err, verr)
+	}
+}
+
 func TestPickerLists(t *testing.T) {
 	h, _ := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
 	c := login(t, h)

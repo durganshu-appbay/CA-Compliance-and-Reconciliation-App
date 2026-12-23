@@ -23,6 +23,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 Document uploads (PR #13): migration 00009, files in CA_DOCUMENTS_DIR
   behind a Store interface, type checked from content, 25 MB, replace/remove keep history, audited
 - 2026-12-23 Fix (PR #14): a PAN the firm already has gives a field error, not 500
+- 2026-12-23 Fix (`fix/duplicate-gstin`): a GSTIN listed twice in a new company gives a field error
 
 ## In progress
 
