@@ -4,7 +4,8 @@
 
 Step 3 of 6: Spec 1, company onboarding and form decision. Plan approved 2026-12-23, built as
 five PRs in order: 3a company details, 3b onboarding questions, 3c which forms apply (rules),
-3d due dates, calendar and backlog, 3e required documents. 3a is merged (PR #4); 3b is next.
+3d due dates, calendar and backlog, 3e required documents. 3a is merged (PR #4); 3b is built on
+`spec1/questions` with its PR open.
 Step 2 is merged; its real-Tally pull and CA check are still open (see In progress).
 
 ## Done
@@ -19,11 +20,17 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 3a company details (plan 1.2): migration 00004, create and edit screens, field checks
   by the server shown next to each field, list of missing required details, stale edits refused,
   GSTINs added but never removed, audited; Go and Playwright tests; merged (PR #4)
+- 2026-12-23 3b onboarding questions (plan 1.3, A to H): question set v1 as JSON (migration 00005),
+  showIf conditions in expr checked against known keys, server decides what shows, answers saved
+  on change and checked by type (money rupees text to paise), hidden answers refused, audited;
+  Questions tab; Go and Playwright tests
 
 ## In progress
 
-- TAN, GSTINs and PF/ESIC/PT/LWF are not yet in the missing list: they depend on onboarding
-  answers, so 3b/3c add them
+- 3b on `spec1/questions`: PR open, waiting for CI and your go-ahead to merge
+- Not asked in 3b because the details hold them: incorporation date, GSTIN count and frequency;
+  "10 or more employees" is derived from the count. Forms already filed (H) move to 3d
+- TAN, GSTINs and PF/ESIC/PT/LWF are not yet in the missing list: 3c adds them, using the answers
 - CIN is not required for LLPs, partnerships and proprietorships; the field accepts an LLPIN and
   the missing list will use the entity type from 3b [NEEDS CLARIFICATION: plan 1.2 says CIN is
   always required]
@@ -32,9 +39,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 3b onboarding questions (1.3, sections A to H) as a JSON question tree
-   with server-side "show if" conditions; answers and forms already filed (H) saved and audited;
-   on branch `spec1/questions`
+1. **Exact next step:** get CI green on the 3b PR and merge it once you agree
 2. 3c forms catalogue (old and new numbers), thresholds as data, one expr rule per 1.4 row with a
    passing and failing test
 3. 3d due-date rules and extensions as data; calendar and backlog (the September case)

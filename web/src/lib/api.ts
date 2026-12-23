@@ -72,6 +72,25 @@ export class FieldErrors extends Error {
   }
 }
 
+// Onboarding questions (plan 1.3). The server sends only the questions that show.
+export type StateCount = { state: string; count: number }
+export type AnswerValue = boolean | string | number | string[] | StateCount[] | null
+export type OnboardingQuestion = {
+  key: string
+  type: 'yes_no' | 'single' | 'multi' | 'money' | 'integer' | 'date' | 'text' | 'states' | 'state_counts'
+  text: string
+  help?: string
+  options?: { value: string; label: string }[]
+  allowNegative?: boolean
+  answer: AnswerValue // money in whole paise
+}
+export type OnboardingView = {
+  version: number
+  sections: { key: string; title: string; questions: OnboardingQuestion[] }[]
+  answered: number
+  total: number
+}
+
 export type Finding = {
   id: number
   kind: string
@@ -122,6 +141,10 @@ export const api = {
     request<Company>('POST', '/companies', { legalName, pan, gstins }),
   companyDetails: (id: number) => request<CompanyDetails>('GET', `/companies/${id}`),
   updateCompany: (d: CompanyDetails) => request<CompanyDetails>('PUT', `/companies/${d.id}`, d),
+  // Money answers are sent as rupees text; the server converts them to paise exactly.
+  onboarding: (id: number) => request<OnboardingView>('GET', `/companies/${id}/onboarding`),
+  saveAnswers: (id: number, answers: Record<string, AnswerValue>) =>
+    request<OnboardingView>('PATCH', `/companies/${id}/onboarding`, { answers }),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
   tallyPull: (companyId: number, from: string, to: string) =>
