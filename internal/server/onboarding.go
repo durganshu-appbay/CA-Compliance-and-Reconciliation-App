@@ -117,3 +117,17 @@ func (h handlers) recordFiling(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// getDocuments returns the documents to collect from the company (plan 1.6).
+func (h handlers) getDocuments(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	v, err := h.Onboarding.Documents(r.Context(), auth.UserFrom(r.Context()), id)
+	if err != nil {
+		onboardingError(w, r, err)
+		return
+	}
+	writeJSON(w, v)
+}

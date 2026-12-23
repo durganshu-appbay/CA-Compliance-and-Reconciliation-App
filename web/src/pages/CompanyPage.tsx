@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { CalendarView } from '@/components/CalendarView'
 import { CompanyDetailsForm } from '@/components/CompanyDetailsForm'
+import { DocumentsList } from '@/components/DocumentsList'
 import { FindingsTable } from '@/components/FindingsTable'
 import { FormsList } from '@/components/FormsList'
 import { OnboardingForm } from '@/components/OnboardingForm'
@@ -21,7 +22,7 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.'
 }
 
-type Tab = 'details' | 'questions' | 'forms' | 'calendar' | 'gstr1'
+type Tab = 'details' | 'questions' | 'forms' | 'calendar' | 'documents' | 'gstr1'
 
 export function CompanyPage({ company, onBack }: { company: Company; onBack: () => void }) {
   const [tab, setTab] = useState<Tab>('details')
@@ -30,6 +31,7 @@ export function CompanyPage({ company, onBack }: { company: Company; onBack: () 
     { id: 'questions', label: 'Onboarding questions' },
     { id: 'forms', label: 'Forms' },
     { id: 'calendar', label: 'Calendar' },
+    { id: 'documents', label: 'Documents' },
     { id: 'gstr1', label: 'GSTR-1 reconciliation' },
   ]
   return (
@@ -59,6 +61,7 @@ export function CompanyPage({ company, onBack }: { company: Company; onBack: () 
       {tab === 'questions' && <OnboardingForm companyId={company.id} />}
       {tab === 'forms' && <FormsList companyId={company.id} />}
       {tab === 'calendar' && <CalendarView companyId={company.id} />}
+      {tab === 'documents' && <DocumentsList companyId={company.id} />}
       {tab === 'gstr1' && <Gstr1Panel company={company} />}
     </div>
   )

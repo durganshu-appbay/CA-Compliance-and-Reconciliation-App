@@ -128,6 +128,18 @@ export type CalendarView = {
   undecided: { formCode: string; form: string; scope: string; waitingFor: string[] }[]
 }
 
+// Documents to collect (plan 1.6).
+export type DocumentResult = {
+  code: string
+  name: string
+  group: 'once' | 'monthly' | 'yearly' | 'extra'
+  status: 'applies' | 'cannot_decide'
+  waitingFor: string[]
+  notInTally: boolean
+  needsCaCheck: boolean
+}
+export type DocumentsView = { documents: DocumentResult[]; notNeeded: number }
+
 export type Finding = {
   id: number
   kind: string
@@ -186,6 +198,7 @@ export const api = {
   calendar: (id: number) => request<CalendarView>('GET', `/companies/${id}/calendar`),
   recordFiling: (id: number, f: { formCode: string; scope: string; periodStart: string; ackNo: string; filedOn: string }) =>
     request<void>('POST', `/companies/${id}/filings`, f),
+  documents: (id: number) => request<DocumentsView>('GET', `/companies/${id}/documents`),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
   tallyPull: (companyId: number, from: string, to: string) =>

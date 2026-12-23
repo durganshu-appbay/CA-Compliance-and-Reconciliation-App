@@ -55,6 +55,7 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Patch("/onboarding", h.saveOnboarding)
 				r.Get("/forms", h.getForms)
 				r.Get("/calendar", h.getCalendar)
+				r.Get("/documents", h.getDocuments)
 				r.Post("/filings", h.recordFiling)
 				r.Post("/tally-pull", h.tallyPull)
 				r.Post("/filed-returns", h.uploadFiled)

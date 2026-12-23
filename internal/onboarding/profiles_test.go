@@ -15,6 +15,7 @@ import (
 // worked out from the rules in migration 00006 and need a CA's confirmation.
 type profile struct {
 	name, pan string
+	software  string            // accounting software: tally, other or none
 	gstins    map[string]string // GSTIN -> filing frequency
 	answers   map[string]string // question key -> JSON value (money as rupees text)
 	forms     []string          // the forms that must apply, and no others
@@ -22,12 +23,12 @@ type profile struct {
 
 var profiles = []profile{
 	{
-		name: "Test Softworks Pvt Ltd (small IT services)", pan: "AAACW1001A",
+		name: "Test Softworks Pvt Ltd (small IT services)", pan: "AAACW1001A", software: "tally",
 		gstins: map[string]string{"27AAACW1001A1Z1": "monthly"},
 		answers: map[string]string{
 			"entity_type": `"private_limited"`, "small_company": `true`, "is_subsidiary": `false`, "has_subsidiaries": `false`,
 			"sector": `"it_services"`, "supplies": `"services"`, "turnover_last_year": `"1,50,00,000"`, "paid_up_capital": `"10,00,000"`,
-			"employees_total": `8`, "employees_low_wage": `2`, "pt_lwf_states": `["27"]`, "contract_labour": `false`,
+			"employees_total": `8`, "employees_low_wage": `2`, "employees_by_state": `[{"state": "27", "count": 8}]`, "pf_registered": `false`, "esic_registered": `false`, "msme_category": `"micro"`, "pt_lwf_states": `["27"]`, "contract_labour": `false`,
 			"gst_registered": `true`, "gst_turnover_above_5cr": `false`, "exports": `false`, "common_costs_across_gstins": `false`,
 			"payment_types": `["salary", "rent", "professionals"]`, "collects_tcs": `false`, "above_tax_audit_limit": `false`,
 			"foreign_group_transactions": `false`, "pays_advance_tax": `true`, "pays_mat": `false`, "sft_transactions": `false`,
@@ -38,12 +39,12 @@ var profiles = []profile{
 			"TDS_SALARY", "TDS_SALARY_CERT", "TDS_RESIDENT", "TDS_RESIDENT_CERT", "PT", "LWF", "LABOUR_ANNUAL"},
 	},
 	{
-		name: "Test Labs Pvt Ltd (start-up)", pan: "AAACL2002B",
+		name: "Test Labs Pvt Ltd (start-up)", pan: "AAACL2002B", software: "tally",
 		gstins: map[string]string{"29AAACL2002B1Z2": "qrmp"},
 		answers: map[string]string{
 			"entity_type": `"private_limited"`, "small_company": `true`, "is_subsidiary": `false`, "has_subsidiaries": `false`,
 			"dpiit_startup": `true`, "sector": `"it_services"`, "supplies": `"services"`, "turnover_last_year": `"40,00,000"`,
-			"paid_up_capital": `"1,00,000"`, "employees_total": `3`, "employees_low_wage": `0`, "pt_lwf_states": `[]`,
+			"paid_up_capital": `"1,00,000"`, "employees_total": `3`, "employees_low_wage": `0`, "employees_by_state": `[{"state": "29", "count": 3}]`, "pf_registered": `false`, "esic_registered": `false`, "msme_category": `"none"`, "pt_lwf_states": `[]`,
 			"contract_labour": `false`, "gst_registered": `true`, "gst_turnover_above_5cr": `false`, "exports": `false`,
 			"common_costs_across_gstins": `false`, "payment_types": `["salary", "professionals"]`, "collects_tcs": `false`,
 			"above_tax_audit_limit": `false`, "foreign_group_transactions": `false`, "pays_advance_tax": `false`,
@@ -54,12 +55,12 @@ var profiles = []profile{
 			"TDS_SALARY", "TDS_SALARY_CERT", "TDS_RESIDENT", "TDS_RESIDENT_CERT", "LABOUR_ANNUAL"},
 	},
 	{
-		name: "Test Castings Pvt Ltd (manufacturer)", pan: "AAACC3003C",
+		name: "Test Castings Pvt Ltd (manufacturer)", pan: "AAACC3003C", software: "tally",
 		gstins: map[string]string{"24AAACC3003C1Z3": "monthly"},
 		answers: map[string]string{
 			"entity_type": `"private_limited"`, "small_company": `false`, "is_subsidiary": `false`, "has_subsidiaries": `false`,
 			"sector": `"manufacturing"`, "supplies": `"goods"`, "holds_stock": `true`, "job_work": `true`,
-			"turnover_last_year": `"60,00,00,000"`, "paid_up_capital": `"6,00,00,000"`, "employees_total": `120`,
+			"turnover_last_year": `"60,00,00,000"`, "paid_up_capital": `"6,00,00,000"`, "employees_total": `120`, "employees_by_state": `[{"state": "24", "count": 120}]`, "pf_registered": `true`, "esic_registered": `true`, "msme_category": `"medium"`,
 			"employees_low_wage": `40`, "pt_lwf_states": `["24"]`, "contract_labour": `true`, "gst_registered": `true`,
 			"gst_turnover_above_5cr": `true`, "exports": `true`, "has_lut": `true`, "common_costs_across_gstins": `false`,
 			"payment_types": `["salary", "rent", "contractors", "interest"]`, "collects_tcs": `false`,
@@ -73,12 +74,12 @@ var profiles = []profile{
 			"LWF", "LABOUR_ANNUAL", "POSH", "CONTRACT_LABOUR"},
 	},
 	{
-		name: "Test Industries Ltd (large, multi-state)", pan: "AAACI4004D",
+		name: "Test Industries Ltd (large, multi-state)", pan: "AAACI4004D", software: "other",
 		gstins: map[string]string{"27AAACI4004D1Z4": "monthly", "29AAACI4004D1Z4": "monthly", "33AAACI4004D1Z4": "monthly"},
 		answers: map[string]string{
 			"entity_type": `"public_limited"`, "small_company": `false`, "is_subsidiary": `false`, "has_subsidiaries": `true`,
 			"sector": `"manufacturing"`, "supplies": `"both"`, "holds_stock": `true`, "job_work": `false`,
-			"turnover_last_year": `"500,00,00,000"`, "paid_up_capital": `"50,00,00,000"`, "employees_total": `2000`,
+			"turnover_last_year": `"500,00,00,000"`, "paid_up_capital": `"50,00,00,000"`, "employees_total": `2000`, "employees_by_state": `[{"state": "27", "count": 1200}, {"state": "29", "count": 500}, {"state": "33", "count": 300}]`, "pf_registered": `true`, "esic_registered": `true`, "msme_category": `"none"`,
 			"employees_low_wage": `300`, "pt_lwf_states": `["27", "29", "33"]`, "contract_labour": `true`,
 			"gst_registered": `true`, "gst_turnover_above_5cr": `true`, "exports": `true`, "has_lut": `true`,
 			"common_costs_across_gstins": `true`,
@@ -95,10 +96,10 @@ var profiles = []profile{
 			"LABOUR_ANNUAL", "POSH", "CONTRACT_LABOUR"},
 	},
 	{
-		name: "Test Care Clinics LLP (healthcare)", pan: "AAAFT5005E",
+		name: "Test Care Clinics LLP (healthcare)", pan: "AAAFT5005E", software: "none",
 		answers: map[string]string{
 			"entity_type": `"llp"`, "sector": `"healthcare"`, "supplies": `"services"`, "turnover_last_year": `"3,00,00,000"`,
-			"employees_total": `25`, "employees_low_wage": `12`, "pt_lwf_states": `["27"]`, "contract_labour": `false`,
+			"employees_total": `25`, "employees_low_wage": `12`, "employees_by_state": `[{"state": "27", "count": 25}]`, "pf_registered": `true`, "esic_registered": `true`, "msme_category": `"small"`, "pt_lwf_states": `["27"]`, "contract_labour": `false`,
 			"gst_registered": `false`, "exports": `false`, "payment_types": `["salary", "rent", "professionals"]`,
 			"collects_tcs": `false`, "above_tax_audit_limit": `true`, "foreign_group_transactions": `false`,
 			"pays_advance_tax": `true`, "pays_mat": `false`, "sft_transactions": `false`, "foreign_tax_paid": `false`,
@@ -121,18 +122,17 @@ func onboardProfile(t *testing.T, f fixture, p profile) int64 {
 	if err != nil {
 		t.Fatalf("%s: %v", p.name, err)
 	}
-	if len(gs) > 0 {
-		d, err := cs.GetDetails(ctx, f.u, c.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i := range d.GSTINs {
-			d.GSTINs[i].FilingFrequency = p.gstins[d.GSTINs[i].GSTIN]
-			d.GSTINs[i].RegistrationType = "regular"
-		}
-		if _, err := cs.Update(ctx, f.u, d); err != nil {
-			t.Fatalf("%s: %v", p.name, err)
-		}
+	d, err := cs.GetDetails(ctx, f.u, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.AccountingSoftware = p.software
+	for i := range d.GSTINs {
+		d.GSTINs[i].FilingFrequency = p.gstins[d.GSTINs[i].GSTIN]
+		d.GSTINs[i].RegistrationType = "regular"
+	}
+	if _, err := cs.Update(ctx, f.u, d); err != nil {
+		t.Fatalf("%s: %v", p.name, err)
 	}
 	changes := map[string]json.RawMessage{}
 	for k, v := range p.answers {
