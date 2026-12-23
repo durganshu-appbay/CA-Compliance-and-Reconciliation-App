@@ -2,17 +2,22 @@ package companies_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database/dbtest"
 )
 
 type fixture struct {
+	pool               *pgxpool.Pool
 	s                  *companies.Service
 	ca, trainee, other auth.User // other is in a different firm
 }
@@ -30,6 +35,7 @@ func newFixture(t *testing.T) fixture {
 		return u
 	}
 	return fixture{
+		pool:    pool,
 		s:       companies.NewService(pool),
 		ca:      mk("Test Firm", "ca@example.test", auth.RoleCA),
 		trainee: mk("Test Firm", "trainee@example.test", auth.RoleTrainee),
@@ -199,5 +205,53 @@ func TestDetailsAreLimitedToTheFirm(t *testing.T) {
 	}
 	if _, err := f.s.Update(ctx, f.other, d); !errors.Is(err, companies.ErrNotFound) {
 		t.Errorf("Update err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestMissingDetailsFollowTheAnswers(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	ob := onboarding.NewService(f.pool)
+	c, _ := f.s.CreateInFirm(ctx, f.trainee, "Shree Test Traders Pvt Ltd", "AAACS1234Q", nil)
+	missingFor := func(answers map[string]string) []string {
+		t.Helper()
+		changes := map[string]json.RawMessage{}
+		for k, v := range answers {
+			changes[k] = json.RawMessage(v)
+		}
+		if _, err := ob.Save(ctx, f.trainee, c.ID, changes); err != nil {
+			t.Fatal(err)
+		}
+		d, err := f.s.GetDetails(ctx, f.trainee, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Missing
+	}
+
+	// Before the entity type is answered, CIN is required (plan 1.2).
+	m := missingFor(map[string]string{})
+	if !slices.Contains(m, "CIN") || slices.Contains(m, "TAN (the company deducts or collects tax at source)") {
+		t.Errorf("no answers: %q", m)
+	}
+
+	m = missingFor(map[string]string{
+		"entity_type": `"llp"`, "payment_types": `["salary"]`, "gst_registered": `true`,
+		"pf_registered": `true`, "esic_registered": `false`, "employees_total": `12`, "pt_lwf_states": `["27", "29"]`,
+	})
+	for _, want := range []string{"LLPIN", "TAN (the company deducts or collects tax at source)",
+		"At least one GSTIN (the company is registered for GST)", "PF code", "PT or LWF registration for state 27",
+		"PT or LWF registration for state 29"} {
+		if !slices.Contains(m, want) {
+			t.Errorf("LLP answers: missing %q from %q", want, m)
+		}
+	}
+	if slices.Contains(m, "CIN") || slices.Contains(m, "ESIC code") {
+		t.Errorf("LLP answers: CIN and ESIC should not be required: %q", m)
+	}
+
+	m = missingFor(map[string]string{"entity_type": `"partnership"`})
+	if slices.Contains(m, "CIN") || slices.Contains(m, "LLPIN") {
+		t.Errorf("partnership: neither CIN nor LLPIN is required: %q", m)
 	}
 }

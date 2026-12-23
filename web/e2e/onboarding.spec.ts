@@ -41,3 +41,26 @@ test('onboarding questions appear as answers make them relevant', async ({ page 
   await expect(page.getByLabel('Turnover last financial year')).toHaveValue('2,50,00,000.00')
   await expect(page.getByLabel('What type of entity is it?')).toHaveValue('private_limited')
 })
+
+test('the forms list follows the answers', async ({ page }) => {
+  await signIn(page)
+  await page.getByLabel('Legal name').fill('Test Forms Pvt Ltd')
+  await page.getByLabel('PAN').fill('AAACF2222F')
+  await page.getByRole('button', { name: 'Add company' }).click()
+
+  await page.getByRole('tab', { name: 'Forms' }).click()
+  await expect(page.getByTestId('cannot-decide')).toContainText('Answer: What type of entity is it?')
+
+  await page.getByRole('tab', { name: 'Onboarding questions' }).click()
+  await page.getByLabel('What type of entity is it?').selectOption({ label: 'Private limited company' })
+  await expect(page.getByLabel('Date of the last AGM')).toBeVisible()
+  await page.getByLabel('Does it pay advance tax?').selectOption({ label: 'Yes' })
+  await expect(page.getByTestId('answered-count')).toContainText('2 of')
+
+  await page.getByRole('tab', { name: 'Forms' }).click()
+  await expect(page.getByTestId('form-ITR6')).toContainText('because: Company (always)')
+  await expect(page.getByTestId('form-ITR6')).toContainText('needs CA check')
+  await expect(page.getByTestId('form-ADVANCE_TAX')).toBeVisible()
+  // Still undecided, and says what it is waiting for.
+  await expect(page.getByTestId('cannot-decide')).toContainText('Answer: Is it a small company under the Companies Act?')
+})

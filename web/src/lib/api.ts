@@ -91,6 +91,20 @@ export type OnboardingView = {
   total: number
 }
 
+// Which forms apply (plan 1.4). Forms that do not apply are only counted.
+export type FormResult = {
+  code: string
+  name: string
+  number: string
+  oldNumber: string
+  authority: 'gst' | 'income_tax' | 'mca' | 'labour' | 'rbi'
+  status: 'applies' | 'cannot_decide'
+  because: string[]
+  waitingFor: string[]
+  needsCaCheck: boolean
+}
+export type FormsView = { asOf: string; forms: FormResult[]; notApplicable: number }
+
 export type Finding = {
   id: number
   kind: string
@@ -145,6 +159,7 @@ export const api = {
   onboarding: (id: number) => request<OnboardingView>('GET', `/companies/${id}/onboarding`),
   saveAnswers: (id: number, answers: Record<string, AnswerValue>) =>
     request<OnboardingView>('PATCH', `/companies/${id}/onboarding`, { answers }),
+  forms: (id: number) => request<FormsView>('GET', `/companies/${id}/forms`),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
   tallyPull: (companyId: number, from: string, to: string) =>

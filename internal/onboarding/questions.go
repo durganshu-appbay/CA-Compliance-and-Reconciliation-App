@@ -54,7 +54,9 @@ type questionSet struct {
 	version    int
 	sections   []Section
 	byKey      map[string]Question
+	sectionOf  map[string]string      // question key -> section key
 	conditions map[string]*vm.Program // by "section:KEY" or question key
+	condRefs   map[string][]string    // question keys each condition reads, by the same id
 }
 
 // parseSet reads and checks a question tree: keys are unique, types and options are valid, and
@@ -66,9 +68,11 @@ func parseSet(version int, raw []byte) (*questionSet, error) {
 	if err := json.Unmarshal(raw, &def); err != nil {
 		return nil, fmt.Errorf("question set %d: %w", version, err)
 	}
-	qs := &questionSet{version: version, sections: def.Sections, byKey: map[string]Question{}, conditions: map[string]*vm.Program{}}
+	qs := &questionSet{version: version, sections: def.Sections, byKey: map[string]Question{}, sectionOf: map[string]string{},
+		conditions: map[string]*vm.Program{}, condRefs: map[string][]string{}}
 	for _, s := range def.Sections {
 		for _, q := range s.Questions {
+			qs.sectionOf[q.Key] = s.Key
 			if _, dup := qs.byKey[q.Key]; dup || q.Key == "" {
 				return nil, fmt.Errorf("question set %d: question key %q is empty or repeated", version, q.Key)
 			}
@@ -91,7 +95,12 @@ func parseSet(version int, raw []byte) (*questionSet, error) {
 		if err != nil {
 			return fmt.Errorf("question set %d: condition of %s: %w", version, id, err)
 		}
+		refs, err := references(cond, env)
+		if err != nil {
+			return fmt.Errorf("question set %d: condition of %s: %w", version, id, err)
+		}
 		qs.conditions[id] = p
+		qs.condRefs[id] = refs
 		return nil
 	}
 	for _, s := range def.Sections {
@@ -127,6 +136,26 @@ func (qs *questionSet) shows(id string, env map[string]any) (bool, error) {
 		return false, fmt.Errorf("condition of %s: %w", id, err)
 	}
 	return out.(bool), nil
+}
+
+// awaiting returns the questions to answer before key's answer is known: key itself if it shows
+// and is unanswered; if it is hidden, the unanswered questions its conditions (and its
+// section's) depend on, followed back until a shown question is reached. A question hidden by
+// conditions whose inputs are all answered awaits nothing: it does not apply.
+func (qs *questionSet) awaiting(key string, facts map[string]any, visible map[string]bool, depth int) []string {
+	if facts[key] != nil || depth > len(qs.byKey) {
+		return nil
+	}
+	if visible[key] {
+		return []string{key}
+	}
+	var out []string
+	for _, id := range []string{"section:" + qs.sectionOf[key], key} {
+		for _, ref := range qs.condRefs[id] {
+			out = appendNew(out, qs.awaiting(ref, facts, visible, depth+1)...)
+		}
+	}
+	return out
 }
 
 // visibleKeys returns the keys of the questions that show for these answers (typed values).

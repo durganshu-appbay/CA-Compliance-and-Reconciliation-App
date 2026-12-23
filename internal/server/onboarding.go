@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
@@ -63,4 +64,24 @@ func writeFieldErrors(w http.ResponseWriter, err error) bool {
 	w.WriteHeader(http.StatusBadRequest)
 	writeJSON(w, map[string]any{"errors": fe.FieldErrors()})
 	return true
+}
+
+// getForms returns which forms apply to the company today (Indian time), from its answers.
+func (h handlers) getForms(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	v, err := h.Onboarding.Forms(r.Context(), auth.UserFrom(r.Context()), id, today())
+	if err != nil {
+		onboardingError(w, r, err)
+		return
+	}
+	writeJSON(w, v)
+}
+
+// today is the current date in India, as a date at midnight UTC.
+func today() time.Time {
+	now := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 }
