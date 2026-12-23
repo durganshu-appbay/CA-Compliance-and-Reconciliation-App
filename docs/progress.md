@@ -3,11 +3,12 @@
 ## Current step
 
 Step 2 of 6: first slice, end to end (test company, Tally pull, GSTR-1 against the filed return,
-findings on a basic review screen). Built and tested on branch `slice/gstr1`; PR open, not merged.
+findings on a basic review screen). Merged into `main` (PR #3, 2026-12-23). Step 2 is finished
+once a real TallyPrime pull and a CA check have been done (Next steps 1 and 2).
 
 ## Done
 
-Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally; CI for step 1).
+Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally and in CI).
 
 - 2026-12-22 Step 1 foundation: config, money (int64 paise), login and roles, audit log, React shell
 - 2026-12-23 Step 1 merged (PR #1); restricted database role merged (PR #2): server runs as
@@ -22,19 +23,22 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally;
   (3 planted differences and their effect on fields and month totals); "differs by", both values
 - 2026-12-23 API and screens: companies, pull, upload, reconcile, findings table; Playwright
   test covers the whole flow for both months
+- 2026-12-23 Step 2 merged into `main` (PR #3); CI green on Linux and Windows, Playwright included
 
 ## In progress
 
-- Branch `slice/gstr1`: PR open; CI (now with Playwright) not yet run on it
+On `main`, working but not fully verified:
+
 - Tally request and reply formats are hand-written: not yet checked against a real TallyPrime
+- GSTR-1 mapping, match rules and GST state codes: "needs CA check"
 - Windows service install not tried (needs admin; the installer must also run `db/setup-roles.sql`)
 
 ## Next steps
 
-1. **Exact next step:** get CI green on the `slice/gstr1` PR, then you review and merge
-2. One real TallyPrime pull of the test company (you or the tester), fixing the XML if it differs
-3. A CA checks the GSTR-1 mapping, match rules and the GST state code list ("needs CA check")
-4. Then step 3: Spec 1, company onboarding and form decision (plan first, for approval)
+1. **Exact next step:** one real TallyPrime pull of the test company (you or the tester); fix the
+   XML in `internal/tally` and its saved replies if Tally's differ
+2. A CA checks the GSTR-1 mapping, match rules and the GST state code list
+3. Then step 3: Spec 1, company onboarding and form decision (plan first, for approval)
 
 ## Decisions
 
