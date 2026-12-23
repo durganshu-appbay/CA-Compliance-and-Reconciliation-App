@@ -4,8 +4,7 @@
 
 Step 3 of 6: Spec 1, company onboarding and form decision. Plan approved 2026-12-23, built as
 five PRs in order: 3a company details, 3b onboarding questions, 3c which forms apply (rules),
-3d due dates, calendar and backlog, 3e required documents. 3a is built on `spec1/company-details`
-with its PR open; 3b is next.
+3d due dates, calendar and backlog, 3e required documents. 3a is merged (PR #4); 3b is next.
 Step 2 is merged; its real-Tally pull and CA check are still open (see In progress).
 
 ## Done
@@ -19,12 +18,12 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   10 found), API, findings screen, Playwright test of the whole flow
 - 2026-12-23 3a company details (plan 1.2): migration 00004, create and edit screens, field checks
   by the server shown next to each field, list of missing required details, stale edits refused,
-  GSTINs added but never removed, audited; Go and Playwright tests
+  GSTINs added but never removed, audited; Go and Playwright tests; merged (PR #4)
 
 ## In progress
 
-- 3a on `spec1/company-details`: PR open, waiting for CI and merge. TAN, GSTINs and PF/ESIC/PT/LWF
-  are not yet in the missing list: they depend on answers, so 3b/3c add them
+- TAN, GSTINs and PF/ESIC/PT/LWF are not yet in the missing list: they depend on onboarding
+  answers, so 3b/3c add them
 - CIN is not required for LLPs, partnerships and proprietorships; the field accepts an LLPIN and
   the missing list will use the entity type from 3b [NEEDS CLARIFICATION: plan 1.2 says CIN is
   always required]
@@ -33,12 +32,13 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** get CI green on the 3a PR and merge it
-2. 3b onboarding questions (1.3) as a JSON question tree; answers audited
-3. 3c forms catalogue (old and new numbers), thresholds as data, one expr rule per 1.4 row with a
+1. **Exact next step:** 3b onboarding questions (1.3, sections A to H) as a JSON question tree
+   with server-side "show if" conditions; answers and forms already filed (H) saved and audited;
+   on branch `spec1/questions`
+2. 3c forms catalogue (old and new numbers), thresholds as data, one expr rule per 1.4 row with a
    passing and failing test
-4. 3d due-date rules and extensions as data; calendar and backlog (the September case)
-5. 3e required document list (1.6)
+3. 3d due-date rules and extensions as data; calendar and backlog (the September case)
+4. 3e required document list (1.6)
 
 ## Decisions
 
