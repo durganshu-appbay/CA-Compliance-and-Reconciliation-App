@@ -3,7 +3,7 @@
 ## Current step
 
 Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), with its UI refresh (PR #9) and fixes
-(PR #10). Testing found that follow-up questions waited for Save: fixed on `fix/onboarding-preview`.
+(PR #10). Testing found that follow-up questions waited for Save; the fix is PR #11, open.
 
 ## Done
 
@@ -34,7 +34,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** merge `fix/onboarding-preview` once approved, then the developer goes on
+1. **Exact next step:** merge PR #11 once CI is green and approved, then the developer goes on
    testing Spec 1 with the CA checklist on the real server (`go run ./cmd/server`, :8080)
 2. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
 3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
