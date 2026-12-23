@@ -85,13 +85,9 @@ func (s *Service) Save(ctx context.Context, u auth.User, companyID int64, change
 		if err != nil {
 			return err
 		}
-		states, err := q.StateCodesByName(ctx)
+		codes, err := stateCodes(ctx, q)
 		if err != nil {
 			return err
-		}
-		codes := make([]string, len(states))
-		for i, st := range states {
-			codes[i] = st.Code
 		}
 
 		verr := ValidationError{}
@@ -158,6 +154,53 @@ func (s *Service) Save(ctx context.Context, u auth.User, companyID int64, change
 	return out, nil
 }
 
+// Preview returns the view as it would be with unsaved changes applied, so follow-up
+// questions can show before Save. Nothing is stored or audited. Which questions show follows
+// the changes; the answers and the answered count stay the saved ones. A change that Save would
+// refuse (an unknown question or an invalid value) is left out.
+func (s *Service) Preview(ctx context.Context, u auth.User, companyID int64, changes map[string]json.RawMessage) (View, error) {
+	q := dbgen.New(s.pool)
+	if err := checkCompany(ctx, q, u, companyID); err != nil {
+		return View{}, err
+	}
+	qs, answers, err := load(ctx, q, companyID)
+	if err != nil {
+		return View{}, err
+	}
+	codes, err := stateCodes(ctx, q)
+	if err != nil {
+		return View{}, err
+	}
+	next := maps.Clone(answers)
+	for key, raw := range changes {
+		question, ok := qs.byKey[key]
+		if !ok {
+			continue
+		}
+		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			delete(next, key)
+			continue
+		}
+		if _, typed, err := parseValue(question, raw, codes); err == nil {
+			next[key] = typed
+		}
+	}
+	return viewWith(qs, next, answers)
+}
+
+// stateCodes lists the GST state codes an answer may use.
+func stateCodes(ctx context.Context, q *dbgen.Queries) ([]string, error) {
+	states, err := q.StateCodesByName(ctx)
+	if err != nil {
+		return nil, err
+	}
+	codes := make([]string, len(states))
+	for i, st := range states {
+		codes[i] = st.Code
+	}
+	return codes, nil
+}
+
 func checkCompany(ctx context.Context, q *dbgen.Queries, u auth.User, companyID int64) error {
 	ok, err := q.CompanyInFirm(ctx, dbgen.CompanyInFirmParams{ID: companyID, FirmID: u.FirmID})
 	if err != nil {
@@ -199,7 +242,12 @@ func load(ctx context.Context, q *dbgen.Queries, companyID int64) (*questionSet,
 }
 
 func view(qs *questionSet, answers map[string]any) (View, error) {
-	visible, err := qs.visibleKeys(answers)
+	return viewWith(qs, answers, answers)
+}
+
+// viewWith shows the questions that the answers in shownBy make visible, with the answers in answers.
+func viewWith(qs *questionSet, shownBy, answers map[string]any) (View, error) {
+	visible, err := qs.visibleKeys(shownBy)
 	if err != nil {
 		return View{}, err
 	}

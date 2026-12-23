@@ -3,7 +3,7 @@
 ## Current step
 
 Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), with its UI refresh (PR #9) and fixes
-(PR #10); `main` at 4ab3d75, CI green, no open PRs. Next is the developer's unit-testing round.
+(PR #10). Testing found that follow-up questions waited for Save; the fix is PR #11, open.
 
 ## Done
 
@@ -34,8 +34,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** the developer's unit testing of Spec 1 with the CA checklist
-   (build `web`, `go run ./tools/e2eserver`, http://localhost:8091, sign in as `ca@e2e.test`)
+1. **Exact next step:** merge PR #11 once CI is green and approved, then the developer goes on
+   testing Spec 1 with the CA checklist on the real server (`go run ./cmd/server`, :8080)
 2. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
 3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
@@ -62,9 +62,9 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   the fact that calls for it (several GSTINs, e-invoicing, several states, ERP software, etc.)
 - UI U1–U6: own History-API router; local Inter; shadcn dialog, sheet, skeleton, menu, badge,
   separator; tiles replace the calendar sentence; UI maps "Still needed" labels
-- UI fixes: onboarding answers wait for Save (Next saves first), so follow-up questions show
-  after saving (replaces 3b's save on change); dates typed DD-MM-YYYY (replaces U6); calendar
-  sort by Due keeps month groups, other columns give one list
+- UI fixes: onboarding answers wait for Save (Next saves first; replaces 3b's save on change);
+  follow-ups show at once through POST .../onboarding/preview, which saves and audits nothing;
+  dates typed DD-MM-YYYY (replaces U6); calendar sort by Due keeps month groups
 
 ## Open questions
 

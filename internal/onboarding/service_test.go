@@ -218,3 +218,65 @@ func TestOtherFirmCannotSeeOrAnswer(t *testing.T) {
 		t.Errorf("Save err = %v", err)
 	}
 }
+
+// Preview shows which questions would appear with unsaved answers, so follow-up questions
+// can show before Save. It stores nothing, writes no audit entry, returns the saved answers
+// (not the unsaved ones), and leaves out unsaved values that Save would refuse.
+func TestPreviewShowsFollowUpsWithoutSaving(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.s.Save(ctx, f.u, f.compID, answers(map[string]string{"gst_registered": `true`})); err != nil {
+		t.Fatal(err)
+	}
+
+	v, err := f.s.Preview(ctx, f.u, f.compID, answers(map[string]string{
+		"entity_type":     `"private_limited"`,
+		"open_notices":    `true`,
+		"employees_total": `-1`, // refused by Save: left out, so its follow-up stays hidden
+		"no_such":         `true`,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := keys(v)
+	for _, k := range []string{"is_subsidiary", "paid_up_capital", "last_agm_date", "open_notices_details"} {
+		if _, ok := shown[k]; !ok {
+			t.Errorf("%s should show in the preview", k)
+		}
+	}
+	if _, ok := shown["employees_by_state"]; ok {
+		t.Error("employees_by_state shows, but its trigger was an invalid value")
+	}
+	if shown["entity_type"] != nil || shown["gst_registered"] != true {
+		t.Errorf("preview answers = entity %v, gst %v; want the saved answers (nil, true)", shown["entity_type"], shown["gst_registered"])
+	}
+	if v.Answered != 1 {
+		t.Errorf("answered = %d, want 1 (only the saved answer)", v.Answered)
+	}
+
+	// Nothing was stored or audited.
+	saved, err := f.s.Get(ctx, f.u, f.compID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := keys(saved)["last_agm_date"]; ok || saved.Answered != 1 {
+		t.Errorf("preview changed the saved view: answered %d", saved.Answered)
+	}
+	var audited int
+	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE entity = 'company_answer'`).Scan(&audited); err != nil || audited != 1 {
+		t.Errorf("audit rows = %d, %v; want 1 (the saved answer only)", audited, err)
+	}
+
+	// A null in the preview hides what a saved answer showed.
+	v, err = f.s.Preview(ctx, f.u, f.compID, answers(map[string]string{"gst_registered": `null`}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := keys(v)["gst_turnover_above_5cr"]; ok {
+		t.Error("GST follow-up still shows after clearing gst_registered in the preview")
+	}
+
+	if _, err := f.s.Preview(ctx, f.other, f.compID, answers(map[string]string{"open_notices": `true`})); !errors.Is(err, companies.ErrNotFound) {
+		t.Errorf("other firm: err = %v", err)
+	}
+}
