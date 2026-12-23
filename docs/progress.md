@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8). A UI refresh of the Spec 1 screens is
-finished on branch `ui/refresh`, not yet pushed. Then the developer's unit-testing round.
+Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), and so is the UI refresh of its screens
+(PR #9; `main` at 3999174, CI green, no open PRs). Next is the developer's unit-testing round.
 
 ## Done
 
@@ -13,18 +13,16 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 Restricted database role (PR #2): server runs as `ca_server`, cannot change audit rows
 - 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
 - 2026-12-23 3a company details (PR #4): plan 1.2 fields, field checks, missing list, audited
-- 2026-12-23 3b onboarding questions (PR #5): sections A to H as JSON, server-side conditions,
-  answers saved on change and checked by type, audited
+- 2026-12-23 3b questions (PR #5): sections A to H as JSON, server-side conditions, saved, audited
 - 2026-12-23 3c which forms apply (PR #6): 45 forms, 7 thresholds, 34 rules (1.4) each with a
   passing and failing test; five 1.8 profiles get exactly their forms; "cannot decide" with reasons
-- 2026-12-23 3d due dates, calendar and backlog (PR #7): 47 due-date rules (23 with the plan's
-  dates), extensions, filings with acknowledgement numbers; calendar per company and GSTIN;
-  backlog before the onboarding month; all five profiles pass the September case
+- 2026-12-23 3d calendar (PR #7): 47 due-date rules (23 with the plan's dates), extensions,
+  filings with acknowledgement numbers, per company and GSTIN, backlog before onboarding month
 - 2026-12-23 3e required documents (PR #8): 38 documents of 1.6 as data with conditions over the
   answers; "only if not in Tally" left out for Tally users; five profiles get exactly their lists
 - Spec 1 "done when" (1.8): the five profiles produce their form list, calendar, backlog and
   document list (Go tests); September onboarding shows April to August as backlog (needs CA check)
-- 2026-12-23 UI refresh (`ui/refresh`): theme as CSS variables (lint rejects hard-coded colours),
+- 2026-12-23 UI refresh (PR #9): theme as CSS variables (lint rejects hard-coded colours),
   local Inter font, sidebar shell with a URL per company and tab, all Spec 1 screens, sign-in and
   GSTR-1 restyled; skeletons, empty and error states; checked at 1366x768 and 820px
 
@@ -33,14 +31,16 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - From step 2: Tally XML is hand-written (needs one real TallyPrime pull); GSTR-1 mapping, match
   rules and GST state codes need a CA check; Windows service install not tried
 - Every rule, threshold, due date and document condition is "needs CA check"
+- The printable CA test checklist (Claude Doc) was written before the UI refresh; some steps
+  describe the old screens (Yes/No dropdowns, calendar summary sentence, inline add form)
 
 ## Next steps
 
-1. **Exact next step:** developer approves `ui/refresh`; then push, PR, merge when CI is green
-2. The developer's unit testing of Spec 1 through the screens (`go run ./tools/e2eserver`,
-   sign in as `ca@e2e.test`), using the printable CA checklist
-3. A CA confirms the rules, due dates, document list and the five profiles' expected results
-4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
+1. **Exact next step:** the developer's unit testing of Spec 1 through the screens
+   (`go run ./tools/e2eserver`, open http://localhost:8091, sign in as `ca@e2e.test`), after the
+   CA checklist is brought up to date with the new screens
+2. A CA confirms the rules, due dates, document list and the five profiles' expected results
+3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
 ## Decisions
 
