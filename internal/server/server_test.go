@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
@@ -47,12 +48,17 @@ func newServerWithPool(t *testing.T, cfg config.Config) (http.Handler, *pgxpool.
 	}
 	fake := tallytest.New()
 	t.Cleanup(fake.Close)
+	store, err := documents.NewLocalStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	return server.New(cfg, server.Services{
 		Auth:       svc,
 		Companies:  companies.NewService(pool),
 		Tally:      tally.NewService(pool, tally.NewClient(fake.URL)),
 		Recon:      recon.NewService(pool),
 		Onboarding: onboarding.NewService(pool),
+		Documents:  documents.NewService(pool, store),
 	}, static), pool
 }
 

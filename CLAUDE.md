@@ -87,8 +87,8 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (pull only), `internal/forms/gstr1`,
-`internal/recon` (GSTR-1 only), `internal/onboarding` (questions), `tools/e2eserver`, `db/`, `web/`
-(with `web/e2e`). The rest is proposed.
+`internal/recon` (GSTR-1 only), `internal/onboarding` (questions), `internal/documents` (uploads),
+`tools/e2eserver`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 
 ```
 cmd/server/           Go server (Windows service or Linux container)
@@ -101,6 +101,7 @@ web/e2e/              Playwright tests
 cmd/tally-connector/  Small Windows service for web mode
 internal/platform/    Shared: database, auth, audit log, LLM client, money
 internal/onboarding/  Spec 1: onboarding questions (JSON tree in question_sets, expr conditions)
+internal/documents/   Spec 1: uploaded document files (Store interface; local folder only for now)
 internal/tally/       Spec 2: pull and push
 internal/forms/       Spec 2: form preparation
 internal/recon/       Spec 2: reconciliation and liability ledger
@@ -118,7 +119,8 @@ docs/plan.md          The full plan
 Settings are environment variables: `CA_DATABASE_URL` (required; the `ca_server` login),
 `CA_MIGRATE_DATABASE_URL` (required; the table owner, used only for migrations), `CA_MODE`
 (`offline` or `web`, default `offline`), `CA_LISTEN_ADDR` (default `:8080`), `CA_SESSION_TTL`
-(default `12h`), `CA_TALLY_URL` (default `http://localhost:9000`).
+(default `12h`), `CA_TALLY_URL` (default `http://localhost:9000`), `CA_DOCUMENTS_DIR` (required by the
+server: an absolute folder outside the repo for uploaded documents; see `docs/documents.md`).
 Database tests need `CA_TEST_DATABASE_URL`: the owner role (CREATEDB, member of `ca_runtime`),
 connected to any database. Each test package creates and drops its own `ca_test_*` database and
 runs as `ca_runtime`, like the server. Tests fail, not skip, if it is unset.

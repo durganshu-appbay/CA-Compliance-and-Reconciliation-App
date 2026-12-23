@@ -77,6 +77,23 @@ type CompanyDirector struct {
 	Mobile      string
 }
 
+type CompanyDocument struct {
+	ID           int64
+	FirmID       int64
+	CompanyID    int64
+	DocumentCode string
+	Period       pgtype.Text
+	OriginalName string
+	StorageKey   string
+	FileType     string
+	Size         int64
+	Sha256       string
+	UploadedBy   int64
+	UploadedAt   pgtype.Timestamptz
+	RemovedBy    pgtype.Int8
+	RemovedAt    pgtype.Timestamptz
+}
+
 type CompanyFiling struct {
 	ID          int64
 	FirmID      int64

@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
@@ -109,6 +110,16 @@ func run() error {
 
 	fake := tallytest.New()
 	defer fake.Close()
+	// Uploaded files go to a throwaway folder, removed with the database when the server stops.
+	docsDir, err := os.MkdirTemp("", "ca-e2e-documents-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(docsDir) }()
+	store, err := documents.NewLocalStore(docsDir)
+	if err != nil {
+		return err
+	}
 	cfg := config.Config{SessionTTL: time.Hour}
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, Handler: server.New(cfg, server.Services{
 		Auth:       authSvc,
@@ -116,6 +127,7 @@ func run() error {
 		Tally:      tally.NewService(pool, tally.NewClient(fake.URL)),
 		Recon:      recon.NewService(pool),
 		Onboarding: onboarding.NewService(pool),
+		Documents:  documents.NewService(pool, store),
 	}, web.Dist())}
 
 	go func() {

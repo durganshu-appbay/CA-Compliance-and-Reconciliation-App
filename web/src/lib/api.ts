@@ -140,6 +140,42 @@ export type DocumentResult = {
 }
 export type DocumentsView = { documents: DocumentResult[]; notNeeded: number }
 
+// An uploaded file. period is "YYYY-MM" (monthly), "2026-27" (yearly) or "" (no period).
+export type DocumentFile = {
+  id: number
+  code: string
+  period: string
+  name: string
+  type: string
+  size: number
+  uploadedBy: string
+  uploadedAt: string
+}
+
+/**
+ * sendFile uploads a file as the request body (the name goes in X-File-Name), reporting progress
+ * from 0 to 100. It rejects with FieldErrors for a refused file, or ApiError.
+ */
+export function sendFile(path: string, file: File, onProgress: (percent: number) => void): Promise<DocumentFile> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api${path}`)
+    xhr.withCredentials = true
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name))
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100))
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(JSON.parse(xhr.responseText) as DocumentFile)
+      if (xhr.getResponseHeader('Content-Type')?.startsWith('application/json')) {
+        return reject(new FieldErrors((JSON.parse(xhr.responseText) as { errors: Record<string, string> }).errors))
+      }
+      reject(new ApiError(xhr.status, xhr.responseText.trim() || xhr.statusText))
+    }
+    xhr.onerror = () => reject(new ApiError(0, 'Could not reach the server.'))
+    xhr.send(file)
+  })
+}
+
 export type Finding = {
   id: number
   kind: string
@@ -202,6 +238,8 @@ export const api = {
   recordFiling: (id: number, f: { formCode: string; scope: string; periodStart: string; ackNo: string; filedOn: string }) =>
     request<void>('POST', `/companies/${id}/filings`, f),
   documents: (id: number) => request<DocumentsView>('GET', `/companies/${id}/documents`),
+  documentFiles: (id: number) => request<DocumentFile[]>('GET', `/companies/${id}/document-files`),
+  removeDocumentFile: (id: number, fileId: number) => request<void>('DELETE', `/companies/${id}/document-files/${fileId}`),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
   tallyPull: (companyId: number, from: string, to: string) =>
