@@ -9,7 +9,34 @@ silently pick one.
 
 ## Status
 
-The repo is new. Update this file when a command, folder or decision below becomes real or changes.
+Step 1 (shared foundation) is in progress. Update this file when a command, folder or decision
+below becomes real or changes.
+
+The code repo is `github.com/durganshu-appbay/CA-Compliance-and-Reconciliation-App` (`origin`).
+
+## Progress
+
+@docs/progress.md
+
+- Update docs/progress.md at the end of every task, in the same commit.
+- Keep it under 80 lines. Shorten old Done items instead of letting it grow.
+- If it disagrees with the code, trust the code and fix the file.
+
+## Decisions (step 1, approved 2026-12-22)
+
+- This file and `docs/plan.md` are the workflow. The template CLAUDE.md and `specs/` setup in
+  the parent `my-app` folder do not apply to this repo.
+- Multi-firm: every client-data table has a `firm_id`. Offline mode is a single firm.
+- Step 1 data model: firms, users, sessions, audit log, and a minimal `companies` table.
+  GSTINs, vouchers and partitioning come in step 2.
+- No public sign-up. The first user is created with `server create-user`.
+- Money in JSON is an integer number of paise. TypeScript formats it by splitting digits, never
+  by dividing.
+- Tauri, River, the LLM client and Playwright are not in step 1.
+- Lint: golangci-lint (Go) and oxlint (web, the Vite template's default). No frontend
+  unit-test framework yet.
+- CI: GitHub Actions, build on Windows and Linux, tests and lint on Linux.
+- Local development: Go and PostgreSQL 17 installed natively (no Docker).
 
 ## Specs and build order
 
@@ -56,10 +83,15 @@ Ask before adding a dependency that is not in `docs/plan.md`.
 One codebase serves both modes: the offline Windows app and the cloud web app. Keep differences
 behind configuration or interfaces. Everything must build for Windows and Linux.
 
-## Proposed layout
+## Layout
+
+Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
+`internal/server` (HTTP routes), `db/`, `web/`. The rest is proposed.
 
 ```
 cmd/server/           Go server (Windows service or Linux container)
+internal/server/      HTTP routes: JSON API under /api, React app for everything else
+internal/platform/dbgen/  sqlc output; do not edit by hand
 cmd/tally-connector/  Small Windows service for web mode
 internal/platform/    Shared: database, auth, audit log, LLM client, money
 internal/onboarding/  Spec 1
@@ -77,7 +109,27 @@ docs/plan.md          The full plan
 
 ## Commands
 
-Add the real commands for run, build, test, lint, migrate and sqlc once the setup exists.
+Settings are environment variables: `CA_DATABASE_URL` (required), `CA_MODE` (`offline` or
+`web`, default `offline`), `CA_LISTEN_ADDR` (default `:8080`), `CA_SESSION_TTL` (default `12h`).
+Database tests need `CA_TEST_DATABASE_URL`: a role with CREATEDB, connected to any database.
+Each test package creates and drops its own `ca_test_*` database. Tests fail, not skip, if it is unset.
+
+On the developer PC these are set by `. $env:USERPROFILE\.ca-compliance-dev\env.ps1` (PowerShell).
+That folder also holds the local PostgreSQL passwords; it is outside the repo.
+
+| Task | Command (repo root unless noted) |
+| --- | --- |
+| Test (all Go) | `go test ./...` |
+| Test one package | `go test ./internal/platform/auth/` |
+| Lint Go | `golangci-lint run ./...` |
+| Regenerate sqlc | `sqlc generate` (after editing `db/queries` or `db/migrations`) |
+| Migrate | `go run ./cmd/server migrate up` / `migrate down` (the server also migrates on start) |
+| Create a user | `go run ./cmd/server create-user -firm "Firm" -email a@b.test -name "Name" -role ca` (password on stdin) |
+| Run server | `go run ./cmd/server` (serves `web/dist` as built at compile time) |
+| Web dev server | `npm run dev` in `web/` (proxies `/api` to `:8080`) |
+| Web build / lint | `npm run build` / `npm run lint` in `web/` |
+| Build server | `go build -o bin/ ./cmd/server` (build `web/` first to include the app) |
+| Windows service | `bin\server.exe service install` (copies the shell's `CA_*` variables), then `service start` |
 
 ## Working practice
 
