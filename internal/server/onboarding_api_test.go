@@ -29,6 +29,15 @@ func TestOnboardingThroughTheAPI(t *testing.T) {
 	}
 	before := v.Total
 
+	// The preview shows follow-up questions for unsaved answers, and saves nothing.
+	rec = do(h, http.MethodPost, path+"/preview", `{"answers":{"entity_type":"private_limited"}}`, c)
+	if err := json.NewDecoder(rec.Body).Decode(&v); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("preview: %d %v", rec.Code, err)
+	}
+	if v.Answered != 0 || v.Total <= before {
+		t.Errorf("preview: %d of %d (before %d); more questions should show, none answered", v.Answered, v.Total, before)
+	}
+
 	rec = do(h, http.MethodPatch, path, `{"answers":{"entity_type":"private_limited","turnover_last_year":"2,50,00,000"}}`, c)
 	if err := json.NewDecoder(rec.Body).Decode(&v); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("patch: %d %v", rec.Code, err)

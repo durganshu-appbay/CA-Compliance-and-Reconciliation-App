@@ -14,10 +14,11 @@ test('onboarding questions appear as answers make them relevant', async ({ page 
   await expect(sections.getByRole('button', { name: /^F\. / })).toHaveCount(0) // company law hidden until a company
   await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0) // first section
 
-  // Answers wait for Save; follow-up questions appear once the answer that calls for them is saved.
+  // Answers wait for Save, but follow-up questions appear at once (the server previews them).
   await page.getByLabel('What type of entity is it?').selectOption({ label: 'Private limited company' })
   await expect(page.getByText('1 unsaved answer')).toBeVisible()
-  await expect(sections.getByRole('button', { name: /^F\. / })).toHaveCount(0)
+  await expect(sections.getByRole('button', { name: /^F\. / })).toHaveCount(1)
+  await expect(count).toContainText('0 of')
   await saveAnswers(page)
   await openSection(page, 'F')
   await expect(page.getByLabel('Date of the last AGM', { exact: true })).toBeVisible()
@@ -44,15 +45,14 @@ test('onboarding questions appear as answers make them relevant', async ({ page 
   await page.getByLabel('Turnover last financial year').blur()
   await expect(page.getByLabel('Turnover last financial year')).toHaveValue('2,50,00,000.00')
 
-  // Yes and No are buttons; "Which notices" appears only after Yes is saved.
+  // Yes and No are buttons; "Which notices" appears with Yes, before saving, and goes with No.
   await openSection(page, 'H')
   await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0) // last section
   await answerYesNo(page, 'Are there open notices or demands?', 'Yes')
-  await saveAnswers(page)
   await expect(page.getByLabel('Which notices or demands?')).toBeVisible()
   await answerYesNo(page, 'Are there open notices or demands?', 'No')
-  await saveAnswers(page)
   await expect(page.getByLabel('Which notices or demands?')).toHaveCount(0)
+  await saveAnswers(page)
 
   await expect(count).toContainText('3 of')
 

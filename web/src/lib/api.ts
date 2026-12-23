@@ -194,6 +194,9 @@ export const api = {
   onboarding: (id: number) => request<OnboardingView>('GET', `/companies/${id}/onboarding`),
   saveAnswers: (id: number, answers: Record<string, AnswerValue>) =>
     request<OnboardingView>('PATCH', `/companies/${id}/onboarding`, { answers }),
+  // previewAnswers shows which questions would appear with unsaved answers; nothing is saved.
+  previewAnswers: (id: number, answers: Record<string, AnswerValue>) =>
+    request<OnboardingView>('POST', `/companies/${id}/onboarding/preview`, { answers }),
   forms: (id: number) => request<FormsView>('GET', `/companies/${id}/forms`),
   calendar: (id: number) => request<CalendarView>('GET', `/companies/${id}/calendar`),
   recordFiling: (id: number, f: { formCode: string; scope: string; periodStart: string; ackNo: string; filedOn: string }) =>

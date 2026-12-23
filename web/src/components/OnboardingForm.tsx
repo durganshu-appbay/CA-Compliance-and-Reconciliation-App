@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { DateInput, dateFormatError, isDate } from '@/components/DateInput'
@@ -17,15 +17,17 @@ import {
 import { formatRupees, groupRupees } from '@/lib/money'
 import { selectClass } from '@/lib/styles'
 
-// Answers are kept as unsaved drafts until Save (or Next) sends them all at once. The server
-// replies with the questions that now show, so conditions live only on the server: a follow-up
-// question appears after the answer that calls for it is saved.
+// Answers are kept as unsaved drafts until Save (or Next) sends them all at once. Which
+// questions show is decided only by the server: while there are drafts, the screen asks it for
+// a preview (nothing saved), so a follow-up question appears as soon as its trigger is answered.
 
 type Drafts = Record<string, AnswerValue>
 type Change = (q: OnboardingQuestion, value: AnswerValue) => void
 
 // Drafts outlive the tab, so switching to Forms and back keeps unsaved answers.
 const draftStore = new Map<number, Drafts>()
+// The questions the drafts answer, to send each draft in its type's form.
+const typeStore = new Map<number, Record<string, OnboardingQuestion>>()
 
 const savedMoney = (q: OnboardingQuestion) => (q.answer === null ? '' : formatRupees(q.answer as number).replace('₹', ''))
 
@@ -72,15 +74,37 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
     draftStore.set(companyId, next)
     setDraftsState(next)
   }
-  const unsaved = Object.keys(drafts).length
+  const draftCount = Object.keys(drafts).length
+
+  // The drafts as the server reads them, a moment after the last change, for the preview.
+  const [sent, setSent] = useState<Record<string, AnswerValue>>({})
+  const [types, setTypesState] = useState<Record<string, OnboardingQuestion>>(() => typeStore.get(companyId) ?? {})
+  const setTypes = (next: Record<string, OnboardingQuestion>) => {
+    typeStore.set(companyId, next)
+    setTypesState(next)
+  }
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const out: Record<string, AnswerValue> = {}
+      for (const [k, v] of Object.entries(drafts)) if (types[k]) out[k] = toAnswer(types[k], v)
+      setSent(out)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [drafts, types])
+  const preview = useQuery({
+    queryKey: ['onboarding-preview', companyId, sent],
+    queryFn: () => api.previewAnswers(companyId, sent),
+    enabled: Object.keys(sent).length > 0 && draftCount > 0,
+    placeholderData: keepPreviousData,
+  })
 
   // Closing or reloading the page with unsaved answers asks first.
   useEffect(() => {
-    if (unsaved === 0) return
+    if (draftCount === 0) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [unsaved])
+  }, [draftCount])
 
   const save = useMutation({
     mutationFn: (answers: Record<string, AnswerValue>) => api.saveAnswers(companyId, answers),
@@ -100,8 +124,11 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
   if (view.isPending) return <LoadingRows label="Loading the questions" rows={8} />
   if (view.isError) return <ErrorState message="Could not load the questions." onRetry={() => view.refetch()} />
 
-  const sections = view.data.sections
+  // While there are drafts, show the questions the preview says would appear (answers stay the saved ones).
+  const shown = draftCount > 0 && preview.data ? preview.data : view.data
+  const sections = shown.sections
   const questions = sections.flatMap((s) => s.questions)
+  const unsaved = questions.filter((q) => q.key in drafts).length
   // A section can disappear when an answer hides it (company law for an LLP): fall back to the first.
   const index = Math.max(0, sections.findIndex((s) => s.key === current))
   const section = sections[index]
@@ -111,6 +138,7 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
   }
 
   const change: Change = (q, value) => {
+    if (!types[q.key]) setTypes({ ...types, [q.key]: q })
     const next = { ...drafts }
     if (sameAsSaved(q, value)) delete next[q.key]
     else next[q.key] = value
@@ -124,7 +152,8 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
     }
   }
 
-  // saveAll sends every draft, then calls then with the new view. Dates are checked here first.
+  // saveAll sends the drafts of the questions that show, then calls then with the new view.
+  // Drafts for questions an answer has hidden are dropped. Dates are checked here first.
   const saveAll = (then?: (v: OnboardingView) => void) => {
     const bad: Record<string, string> = {}
     const answers: Record<string, AnswerValue> = {}
@@ -138,6 +167,7 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
       return
     }
     if (Object.keys(answers).length === 0) {
+      setDrafts({})
       then?.(view.data)
       return
     }
@@ -146,25 +176,25 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
 
   // Progress: answered and saved, plus questions answered here but not saved yet.
   const pending = questions.filter((q) => q.answer === null && q.key in drafts && toAnswer(q, drafts[q.key]) !== null).length
-  const total = view.data.total
+  const total = shown.total
   const errorCount = Object.keys(errors).length
 
   return (
     <div className="grid gap-4" id="questions-top">
       <div className="grid gap-2">
         <p className="text-[13px] text-muted-foreground" data-testid="answered-count">
-          {view.data.answered} of {total} questions answered. Questions appear as earlier answers make them relevant.
+          {shown.answered} of {total} questions answered. Questions appear as earlier answers make them relevant.
         </p>
         <div
           role="progressbar"
           aria-label="Questions answered"
           aria-valuemin={0}
           aria-valuemax={total}
-          aria-valuenow={view.data.answered}
-          aria-valuetext={`${view.data.answered} saved and ${pending} not saved yet, of ${total}`}
+          aria-valuenow={shown.answered}
+          aria-valuetext={`${shown.answered} saved and ${pending} not saved yet, of ${total}`}
           className="flex h-2 overflow-hidden rounded-full bg-muted ring-1 ring-border ring-inset"
         >
-          <div className="bg-primary transition-[width]" style={{ width: `${(view.data.answered / total) * 100}%` }} />
+          <div className="bg-primary transition-[width]" style={{ width: `${(shown.answered / total) * 100}%` }} />
           <div
             className="bg-[repeating-linear-gradient(135deg,var(--primary)_0_4px,transparent_4px_8px)] opacity-45 transition-[width]"
             style={{ width: `${(pending / total) * 100}%` }}
@@ -172,7 +202,7 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
         </div>
         <p className="flex gap-4 text-xs text-muted-foreground" aria-hidden="true">
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm bg-primary" /> Saved {view.data.answered}
+            <span className="size-2.5 rounded-sm bg-primary" /> Saved {shown.answered}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--primary)_0_2px,transparent_2px_4px)] opacity-60 ring-1 ring-primary/40" />
@@ -194,7 +224,7 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
                   <button
                     type="button"
                     aria-current={i === index ? 'step' : undefined}
-                    onClick={() => show(view.data, i)}
+                    onClick={() => show(shown, i)}
                     className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] ${
                       i === index ? 'bg-accent font-semibold text-accent-foreground' : 'hover:bg-muted'
                     }`}
@@ -250,7 +280,7 @@ export function OnboardingForm({ companyId }: { companyId: number }) {
           </div>
           <div className="flex flex-wrap items-center gap-3 border-t px-4 py-3">
             {index > 0 && (
-              <Button type="button" variant="outline" onClick={() => show(view.data, index - 1)}>
+              <Button type="button" variant="outline" onClick={() => show(shown, index - 1)}>
                 <ChevronLeft className="size-4" aria-hidden="true" /> Back
               </Button>
             )}

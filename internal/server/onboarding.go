@@ -44,6 +44,27 @@ func (h handlers) saveOnboarding(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, v)
 }
 
+// previewOnboarding shows which questions would appear with the unsaved answers in
+// {"answers": {key: value}}. Nothing is saved; see onboarding.Service.Preview.
+func (h handlers) previewOnboarding(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Answers map[string]json.RawMessage `json:"answers"`
+	}
+	if !readJSONLimit(w, r, &body, 64<<10) {
+		return
+	}
+	v, err := h.Onboarding.Preview(r.Context(), auth.UserFrom(r.Context()), id, body.Answers)
+	if err != nil {
+		onboardingError(w, r, err)
+		return
+	}
+	writeJSON(w, v)
+}
+
 func onboardingError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case writeFieldErrors(w, err):
