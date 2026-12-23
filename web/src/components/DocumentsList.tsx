@@ -25,7 +25,7 @@ export function DocumentsList({ companyId }: { companyId: number }) {
       </p>
 
       {undecided.length > 0 && (
-        <section className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="documents-undecided">
+        <section className="rounded-md border border-backlog-line bg-backlog-soft p-3 text-sm" data-testid="documents-undecided">
           <h2 className="font-medium">Cannot decide yet</h2>
           <ul className="mt-2 grid gap-1">
             {undecided.map((d) => (
@@ -48,7 +48,7 @@ export function DocumentsList({ companyId }: { companyId: number }) {
                 <li key={d.code} className="flex flex-wrap items-baseline gap-x-3 rounded-md border px-3 py-2 text-sm" data-testid={`doc-${d.code}`}>
                   <span>{d.name}</span>
                   {d.notInTally && <span className="text-xs text-muted-foreground">(the books are not in Tally)</span>}
-                  {d.needsCaCheck && <span className="ml-auto text-xs text-amber-700">needs CA check</span>}
+                  {d.needsCaCheck && <span className="ml-auto text-xs text-muted-foreground">needs CA check</span>}
                 </li>
               ))}
             </ul>

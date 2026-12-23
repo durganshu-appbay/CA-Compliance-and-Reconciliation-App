@@ -10,7 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ChevronLeft } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { type Company, api } from '@/lib/api'
+import { type CompanyTab, Link, companyPath } from '@/lib/router'
 
 // lastDay returns the last date of a "YYYY-MM" month as "YYYY-MM-DD".
 function lastDay(month: string): string {
@@ -22,41 +25,93 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.'
 }
 
-type Tab = 'details' | 'questions' | 'forms' | 'calendar' | 'documents' | 'gstr1'
+const tabs: { id: CompanyTab; label: string }[] = [
+  { id: 'details', label: 'Details' },
+  { id: 'questions', label: 'Onboarding questions' },
+  { id: 'forms', label: 'Forms' },
+  { id: 'calendar', label: 'Calendar' },
+  { id: 'documents', label: 'Documents' },
+  { id: 'gstr1', label: 'GSTR-1 reconciliation' },
+]
 
-export function CompanyPage({ company, onBack }: { company: Company; onBack: () => void }) {
-  const [tab, setTab] = useState<Tab>('details')
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'details', label: 'Details' },
-    { id: 'questions', label: 'Onboarding questions' },
-    { id: 'forms', label: 'Forms' },
-    { id: 'calendar', label: 'Calendar' },
-    { id: 'documents', label: 'Documents' },
-    { id: 'gstr1', label: 'GSTR-1 reconciliation' },
-  ]
+// CompanyPage is one company at /companies/:id/:tab: a header that stays in view, and the tab.
+export function CompanyPage({ companyId, tab }: { companyId: number; tab: CompanyTab }) {
+  const companies = useQuery({ queryKey: ['companies'], queryFn: api.companies })
+  const company = companies.data?.find((c) => c.id === companyId)
+
+  if (companies.isPending) {
+    return (
+      <div className="grid gap-3 p-6" aria-busy="true" aria-label="Loading the company">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-6 w-72" />
+        <Skeleton className="h-9 w-full max-w-3xl" />
+      </div>
+    )
+  }
+  if (companies.isError) {
+    return (
+      <div className="p-6">
+        <p className="text-destructive">Could not load the company. Check that the server is running.</p>
+        <Button variant="outline" size="sm" className="mt-2" onClick={() => companies.refetch()}>
+          Try again
+        </Button>
+      </div>
+    )
+  }
+  if (!company) {
+    return (
+      <div className="p-6">
+        <h1 className="text-[19px] font-semibold">Company not found</h1>
+        <p className="mt-1 text-muted-foreground">
+          It may belong to another firm, or the address may be wrong.{' '}
+          <Link href="/companies" className="text-primary underline">
+            Go to Companies
+          </Link>
+          .
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <header className="sticky top-0 z-10 border-b bg-card px-6 pt-3">
+        <Link href="/companies" className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+          <ChevronLeft className="size-3.5" /> Companies
+        </Link>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 className="mt-0.5 text-[19px] font-semibold tracking-tight">{company.legalName}</h1>
+          <span className="text-[13px] text-muted-foreground">PAN {company.pan}</span>
+          {company.gstins.length > 0 && (
+            <span className="text-[13px] text-muted-foreground">GSTIN {company.gstins.join(', ')}</span>
+          )}
+        </div>
+        <div role="tablist" aria-label="Company" className="mt-2 flex gap-5 overflow-x-auto">
+          {tabs.map((t) => (
+            <Link
+              key={t.id}
+              href={companyPath(company.id, t.id)}
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`-mb-px whitespace-nowrap border-b-2 py-2 ${
+                tab === t.id ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </div>
+      </header>
+      <div className="p-6">
+        <TabBody company={company} tab={tab} />
+      </div>
+    </div>
+  )
+}
+
+function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
   return (
     <div className="grid gap-6">
-      <div>
-        <Button variant="link" className="px-0" onClick={onBack}>
-          ← Companies
-        </Button>
-        <h1 className="text-xl font-semibold">{company.legalName}</h1>
-        <p className="text-sm text-muted-foreground">PAN {company.pan}</p>
-      </div>
-      <div role="tablist" className="flex gap-1 border-b">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t.id ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
       {tab === 'details' && <CompanyDetailsForm companyId={company.id} />}
       {tab === 'questions' && <OnboardingForm companyId={company.id} />}
       {tab === 'forms' && <FormsList companyId={company.id} />}

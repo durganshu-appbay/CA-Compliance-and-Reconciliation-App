@@ -15,17 +15,21 @@ test('the calendar lists returns due and records a filing', async ({ page }) => 
   await expect(page.getByTestId('answered-count')).toContainText('2 of')
 
   await page.getByRole('tab', { name: 'Calendar' }).click()
-  const summary = page.getByTestId('calendar-summary')
-  await expect(summary).toContainText('0 filed')
-  // Whether GST applies is not answered yet, so GST forms cannot be placed.
-  await expect(page.getByTestId('calendar-undecided')).toContainText('Whether it applies: Answer: Is it registered for GST?')
+  const filed = page.getByTestId('tile-filed')
+  await expect(filed).toContainText('Filed0')
+  // Whether GST applies is not answered yet, so GST forms cannot be placed. The reasons show on "Show all".
+  const undecided = page.getByTestId('calendar-undecided')
+  await undecided.getByRole('button', { name: /Show all/ }).click()
+  await expect(undecided).toContainText('Whether it applies: Answer: Is it registered for GST?')
 
-  const challan = page.getByRole('row').filter({ hasText: 'TDS challan' }).first()
-  await challan.getByRole('button', { name: 'Record filing' }).click()
-  await challan.getByLabel('Acknowledgement number').fill('CHALLAN-E2E-1')
-  await challan.getByRole('button', { name: 'Save' }).click()
+  // Record filing opens a side panel.
+  await page.getByRole('row').filter({ hasText: 'TDS challan' }).first().getByRole('button', { name: 'Record filing' }).click()
+  const panel = page.getByRole('dialog', { name: 'Record filing' })
+  await panel.getByLabel('Acknowledgement number').fill('CHALLAN-E2E-1')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel).toBeHidden()
 
-  await expect(summary).toContainText('1 filed')
+  await expect(filed).toContainText('Filed1')
   await page.getByRole('button', { name: 'All', exact: true }).click()
   await expect(page.getByText('CHALLAN-E2E-1')).toBeVisible()
 })

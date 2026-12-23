@@ -34,9 +34,8 @@ test('add a company and fill in its details', async ({ page }) => {
   await expect(missing).not.toContainText('Assigned manager')
   await expect(missing).toContainText('Director 1: PAN') // still to give
 
-  // Saved: still there after a reload.
+  // Saved: still there after a reload, which keeps the same page.
   await page.reload()
-  await page.getByRole('button', { name: /Test Onboarding Pvt Ltd/ }).click()
   await expect(page.getByLabel('Trade name')).toHaveValue('Test Onboarding')
   await expect(page.locator('[id="directors.0.din"]')).toHaveValue('07654321')
   await expect(page.locator('[id="gstins.0.gstin"]')).toHaveValue('27AAACT9876K1Z3')

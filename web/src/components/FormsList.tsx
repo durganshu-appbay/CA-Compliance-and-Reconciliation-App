@@ -33,7 +33,7 @@ export function FormsList({ companyId }: { companyId: number }) {
       </p>
 
       {undecided.length > 0 && (
-        <section className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="cannot-decide">
+        <section className="rounded-md border border-backlog-line bg-backlog-soft p-3 text-sm" data-testid="cannot-decide">
           <h2 className="font-medium">Cannot decide yet</h2>
           <ul className="mt-2 grid gap-2">
             {undecided.map((f) => (
@@ -59,7 +59,7 @@ export function FormsList({ companyId }: { companyId: number }) {
                 <span className="font-medium">{label(f)}</span>
                 <span>{f.name}</span>
                 <span className="text-xs text-muted-foreground">because: {f.because.join('; ')}</span>
-                {f.needsCaCheck && <span className="ml-auto text-xs text-amber-700">needs CA check</span>}
+                {f.needsCaCheck && <span className="ml-auto text-xs text-muted-foreground">needs CA check</span>}
               </li>
             ))}
           </ul>

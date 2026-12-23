@@ -34,10 +34,8 @@ test('onboarding questions appear as answers make them relevant', async ({ page 
 
   await expect(count).toContainText('3 of')
 
-  // Saved on the server: still there after a reload.
+  // Saved on the server: still there after a reload, which keeps the same page and tab.
   await page.reload()
-  await page.getByRole('button', { name: /Test Questions Pvt Ltd/ }).click()
-  await page.getByRole('tab', { name: 'Onboarding questions' }).click()
   await expect(page.getByLabel('Turnover last financial year')).toHaveValue('2,50,00,000.00')
   await expect(page.getByLabel('What type of entity is it?')).toHaveValue('private_limited')
 })

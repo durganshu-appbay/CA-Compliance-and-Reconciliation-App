@@ -88,7 +88,7 @@ export function FindingsTable({ run }: { run: RunWithFindings }) {
       </p>
 
       {notes.length > 0 && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+        <div className="rounded-md border border-backlog-line bg-backlog-soft p-3 text-sm">
           <p className="font-medium">Not compared — check by hand</p>
           <ul className="mt-1 list-disc pl-5">
             {notes.map((n) => (

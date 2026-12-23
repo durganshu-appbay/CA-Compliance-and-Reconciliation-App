@@ -130,7 +130,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
   return (
     <form className="grid gap-4" onSubmit={form.handleSubmit((d) => save.mutate(d))} noValidate>
       {details.missing.length > 0 ? (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="missing-details">
+        <div className="rounded-md border border-backlog-line bg-backlog-soft p-3 text-sm" data-testid="missing-details">
           <p className="font-medium">Still needed ({details.missing.length})</p>
           <p className="mt-1 text-muted-foreground">{details.missing.join(' · ')}</p>
         </div>
