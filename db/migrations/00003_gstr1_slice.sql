@@ -65,8 +65,8 @@ CREATE TABLE vouchers (
 CREATE INDEX vouchers_company_fy_idx ON vouchers (company_id, fy);
 
 -- A ledger line of a voucher. Amounts are as Tally signs them (credit positive).
--- kind: sales, igst, cgst, sgst, cess, party or other. rate_bp is the GST rate in basis
--- points (18% = 1800) from the ledger master, for tax lines; 0 when not given.
+-- kind: sales, igst, cgst, sgst, cess, party or other. rate_bp is a tax ledger's own rate
+-- from its master, in basis points (IGST 18% = 1800, CGST 9% = 900); 0 for other lines.
 CREATE TABLE voucher_lines (
     id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     voucher_id   bigint NOT NULL REFERENCES vouchers (id),
