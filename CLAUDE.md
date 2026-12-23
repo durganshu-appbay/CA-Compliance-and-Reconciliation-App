@@ -92,7 +92,7 @@ Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit
 ```
 cmd/server/           Go server (Windows service or Linux container)
 internal/server/      HTTP routes: JSON API under /api, React app for everything else
-internal/companies/   Client companies (create-company until Spec 1's onboarding)
+internal/companies/   Client companies: create, details (plan 1.2), field checks
 internal/platform/dbgen/  sqlc output; do not edit by hand
 internal/tally/tallytest/ Fake TallyPrime replaying internal/tally/testdata (tests only)
 tools/e2eserver/      Throwaway database + fake Tally + app, for Playwright (development only)
