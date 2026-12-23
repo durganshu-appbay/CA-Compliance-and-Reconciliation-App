@@ -32,6 +32,46 @@ export type Company = {
   gstins: string[]
 }
 
+// Company details (plan 1.2). Dates are "YYYY-MM-DD"; "" means not given.
+export type CompanyDetails = {
+  id: number
+  version: number
+  legalName: string
+  tradeName: string
+  pan: string
+  cin: string
+  incorporationDate: string
+  tan: string
+  registeredAddress: string
+  registeredState: string
+  email: string
+  phone: string
+  accountingSoftware: '' | 'tally' | 'other' | 'none'
+  booksUpTo: string
+  auditorName: string
+  auditorFirmRegNo: string
+  auditorEmail: string
+  traineeId: number | null
+  managerId: number | null
+  gstins: { gstin: string; registrationType: string; filingFrequency: string }[]
+  registrations: { kind: string; number: string; stateCode: string }[]
+  directors: { name: string; din: string; pan: string; designation: string; email: string; mobile: string }[]
+  signatories: { name: string; authorised: boolean; hasDsc: boolean; dscExpiry: string }[]
+  missing: string[]
+}
+
+export type Person = { id: number; name: string; role: Role }
+export type State = { code: string; name: string }
+
+/** Field errors from the server, keyed like "directors.0.din". */
+export class FieldErrors extends Error {
+  readonly errors: Record<string, string>
+  constructor(errors: Record<string, string>) {
+    super('Some details need fixing.')
+    this.errors = errors
+  }
+}
+
 export type Finding = {
   id: number
   kind: string
@@ -64,6 +104,9 @@ async function request<T>(method: string, path: string, body?: unknown, rawBody?
     headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
     body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
   })
+  if (res.status === 400 && res.headers.get('Content-Type')?.startsWith('application/json')) {
+    throw new FieldErrors(((await res.json()) as { errors: Record<string, string> }).errors)
+  }
   if (!res.ok) {
     throw new ApiError(res.status, (await res.text()).trim() || res.statusText)
   }
@@ -75,6 +118,12 @@ export const api = {
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
   logout: () => request<void>('POST', '/logout'),
   companies: () => request<Company[]>('GET', '/companies'),
+  createCompany: (legalName: string, pan: string, gstins: string[]) =>
+    request<Company>('POST', '/companies', { legalName, pan, gstins }),
+  companyDetails: (id: number) => request<CompanyDetails>('GET', `/companies/${id}`),
+  updateCompany: (d: CompanyDetails) => request<CompanyDetails>('PUT', `/companies/${d.id}`, d),
+  people: () => request<Person[]>('GET', '/users'),
+  states: () => request<State[]>('GET', '/gst-states'),
   tallyPull: (companyId: number, from: string, to: string) =>
     request<{ pullId: number; voucherCount: number }>('POST', `/companies/${companyId}/tally-pull`, { from, to }),
   uploadFiled: (companyId: number, fileText: string) =>

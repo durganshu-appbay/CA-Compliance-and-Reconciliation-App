@@ -144,10 +144,15 @@ func requireJSON(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	return readJSONLimit(w, r, v, 4096)
+}
+
+// readJSONLimit reads a JSON body of at most limit bytes into v.
+func readJSONLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	if !requireJSON(w, r) {
 		return false
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(v); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(v); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return false
 	}

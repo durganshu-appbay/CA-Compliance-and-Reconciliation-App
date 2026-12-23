@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { CompanyDetailsForm } from '@/components/CompanyDetailsForm'
 import { FindingsTable } from '@/components/FindingsTable'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -17,7 +18,43 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.'
 }
 
+type Tab = 'details' | 'gstr1'
+
 export function CompanyPage({ company, onBack }: { company: Company; onBack: () => void }) {
+  const [tab, setTab] = useState<Tab>('details')
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'details', label: 'Details' },
+    { id: 'gstr1', label: 'GSTR-1 reconciliation' },
+  ]
+  return (
+    <div className="grid gap-6">
+      <div>
+        <Button variant="link" className="px-0" onClick={onBack}>
+          ← Companies
+        </Button>
+        <h1 className="text-xl font-semibold">{company.legalName}</h1>
+        <p className="text-sm text-muted-foreground">PAN {company.pan}</p>
+      </div>
+      <div role="tablist" className="flex gap-1 border-b">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t.id ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'details' ? <CompanyDetailsForm companyId={company.id} /> : <Gstr1Panel company={company} />}
+    </div>
+  )
+}
+
+function Gstr1Panel({ company }: { company: Company }) {
   const queryClient = useQueryClient()
   const [month, setMonth] = useState('')
   const [gstin, setGstin] = useState(company.gstins[0] ?? '')
@@ -36,13 +73,6 @@ export function CompanyPage({ company, onBack }: { company: Company; onBack: () 
 
   return (
     <div className="grid gap-6">
-      <div>
-        <Button variant="link" className="px-0" onClick={onBack}>
-          ← Companies
-        </Button>
-        <h1 className="text-xl font-semibold">{company.legalName}</h1>
-        <p className="text-sm text-muted-foreground">PAN {company.pan}</p>
-      </div>
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-2">

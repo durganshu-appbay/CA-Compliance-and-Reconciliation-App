@@ -38,40 +38,58 @@ type Service struct{ pool *pgxpool.Pool }
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
-// Create adds a company with one GSTIN to an existing firm. The GSTIN must contain the PAN.
+// Create adds a company with one GSTIN to an existing firm, for the create-company command.
 func (s *Service) Create(ctx context.Context, firmName, legalName, pan, gstin string) (Company, error) {
+	firm, err := dbgen.New(s.pool).GetFirmByName(ctx, firmName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Company{}, fmt.Errorf("no firm named %q; create a user for it first", firmName)
+	}
+	if err != nil {
+		return Company{}, err
+	}
+	return s.create(ctx, firm.ID, 0, legalName, pan, []string{gstin})
+}
+
+// create adds a company; each GSTIN must contain the PAN. userID 0 means no signed-in user.
+func (s *Service) create(ctx context.Context, firmID, userID int64, legalName, pan string, gstins []string) (Company, error) {
 	legalName = strings.TrimSpace(legalName)
-	pan, gstin = strings.ToUpper(strings.TrimSpace(pan)), strings.ToUpper(strings.TrimSpace(gstin))
-	switch {
-	case legalName == "":
-		return Company{}, errors.New("legal name is required")
-	case !panRe.MatchString(pan):
-		return Company{}, errors.New("PAN must look like AAAAA9999A")
-	case !gstinRe.MatchString(gstin):
-		return Company{}, errors.New("GSTIN must look like 99AAAAA9999A9Z9")
-	case gstin[2:12] != pan:
-		return Company{}, errors.New("GSTIN does not contain the company's PAN")
+	pan = strings.ToUpper(strings.TrimSpace(pan))
+	v := ValidationError{}
+	if legalName == "" {
+		v["legalName"] = "is required"
+	}
+	if !panRe.MatchString(pan) {
+		v["pan"] = "must look like AAAAA9999A"
+	}
+	clean := make([]string, len(gstins))
+	for i, g := range gstins {
+		g = strings.ToUpper(strings.TrimSpace(g))
+		clean[i] = g
+		switch {
+		case !gstinRe.MatchString(g):
+			v["gstins."+strconv.Itoa(i)] = "must look like 99AAAAA9999A9Z9"
+		case g[2:12] != pan:
+			v["gstins."+strconv.Itoa(i)] = "does not contain the company's PAN"
+		}
+	}
+	if len(v) > 0 {
+		return Company{}, v
 	}
 
 	var c Company
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
-		firm, err := q.GetFirmByName(ctx, firmName)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("no firm named %q; create a user for it first", firmName)
-		}
+		row, err := q.CreateCompany(ctx, dbgen.CreateCompanyParams{FirmID: firmID, LegalName: legalName, Pan: pan})
 		if err != nil {
 			return err
 		}
-		row, err := q.CreateCompany(ctx, dbgen.CreateCompanyParams{FirmID: firm.ID, LegalName: legalName, Pan: pan})
-		if err != nil {
-			return err
+		for _, g := range clean {
+			if err := q.AddCompanyGSTIN(ctx, dbgen.AddCompanyGSTINParams{FirmID: firmID, CompanyID: row.ID, Gstin: g}); err != nil {
+				return err
+			}
 		}
-		if err := q.AddCompanyGSTIN(ctx, dbgen.AddCompanyGSTINParams{FirmID: firm.ID, CompanyID: row.ID, Gstin: gstin}); err != nil {
-			return err
-		}
-		c = Company{ID: row.ID, FirmID: firm.ID, LegalName: row.LegalName, PAN: row.Pan, GSTINs: []string{gstin}}
-		return audit.Record(ctx, tx, audit.Entry{FirmID: firm.ID, Entity: "company",
+		c = Company{ID: row.ID, FirmID: firmID, LegalName: row.LegalName, PAN: row.Pan, GSTINs: clean}
+		return audit.Record(ctx, tx, audit.Entry{FirmID: firmID, UserID: userID, Entity: "company",
 			EntityID: strconv.FormatInt(c.ID, 10), Action: "create", New: c})
 	})
 	if err != nil {

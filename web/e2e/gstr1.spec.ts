@@ -1,18 +1,12 @@
 import path from 'node:path'
 import { type Page, expect, test } from '@playwright/test'
+import { signIn } from './helpers'
 
 // Invented test data only; see tools/e2eserver and internal/tally/testdata.
 const repo = path.resolve(import.meta.dirname, '..', '..')
 const filedApril = path.join(repo, 'internal/forms/gstr1/testdata/filed-202604.json')
 const filedMay = path.join(repo, 'internal/recon/testdata/filed-202605.json')
 
-async function signIn(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('Email').fill('ca@e2e.test')
-  await page.getByLabel('Password').fill('e2e test password')
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible()
-}
 
 async function reconcileMonth(page: Page, month: string, filedFile: string, vouchers: number) {
   await page.getByLabel('Month').fill(month)
@@ -29,6 +23,7 @@ async function reconcileMonth(page: Page, month: string, filedFile: string, vouc
 test('GSTR-1: clean month agrees, planted differences are found', async ({ page }) => {
   await signIn(page)
   await page.getByRole('button', { name: /Shree Test Traders Pvt Ltd/ }).click()
+  await page.getByRole('tab', { name: 'GSTR-1 reconciliation' }).click()
   await expect(page.getByText('No reconciliation has been run for this company yet.')).toBeVisible()
 
   // April 2026: the books and the filed return match exactly.

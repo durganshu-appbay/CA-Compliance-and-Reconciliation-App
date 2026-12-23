@@ -21,21 +21,70 @@ type AuditLog struct {
 }
 
 type Company struct {
-	ID        int64
-	FirmID    int64
-	LegalName string
-	Pan       string
-	TraineeID pgtype.Int8
-	ManagerID pgtype.Int8
-	CreatedAt pgtype.Timestamptz
+	ID                 int64
+	FirmID             int64
+	LegalName          string
+	Pan                string
+	TraineeID          pgtype.Int8
+	ManagerID          pgtype.Int8
+	CreatedAt          pgtype.Timestamptz
+	TradeName          string
+	Cin                string
+	IncorporationDate  pgtype.Date
+	Tan                string
+	RegisteredAddress  string
+	RegisteredState    pgtype.Text
+	Email              string
+	Phone              string
+	AccountingSoftware string
+	BooksUpTo          pgtype.Date
+	AuditorName        string
+	AuditorFirmRegNo   string
+	AuditorEmail       string
+	Version            int32
+}
+
+type CompanyDirector struct {
+	ID          int64
+	FirmID      int64
+	CompanyID   int64
+	Position    int32
+	Name        string
+	Din         string
+	Pan         string
+	Designation string
+	Email       string
+	Mobile      string
 }
 
 type CompanyGstin struct {
+	ID               int64
+	FirmID           int64
+	CompanyID        int64
+	Gstin            string
+	CreatedAt        pgtype.Timestamptz
+	RegistrationType string
+	FilingFrequency  string
+}
+
+type CompanyRegistration struct {
 	ID        int64
 	FirmID    int64
 	CompanyID int64
-	Gstin     string
-	CreatedAt pgtype.Timestamptz
+	Kind      string
+	Number    string
+	StateCode pgtype.Text
+}
+
+type CompanySignatory struct {
+	ID         int64
+	FirmID     int64
+	CompanyID  int64
+	Position   int32
+	Name       string
+	Authorised bool
+	HasDsc     bool
+	DscExpiry  pgtype.Date
 }
 
 type FiledReturn struct {

@@ -43,7 +43,12 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 			r.Use(svc.Auth.RequireSession)
 			r.Get("/me", h.me)
 			r.Get("/companies", h.listCompanies)
+			r.Post("/companies", h.createCompany)
+			r.Get("/users", h.listPeople)
+			r.Get("/gst-states", h.listStates)
 			r.Route("/companies/{companyID}", func(r chi.Router) {
+				r.Get("/", h.getCompany)
+				r.Put("/", h.updateCompany)
 				r.Post("/tally-pull", h.tallyPull)
 				r.Post("/filed-returns", h.uploadFiled)
 				r.Post("/reconcile", h.reconcile)
