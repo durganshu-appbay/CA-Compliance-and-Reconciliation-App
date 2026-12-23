@@ -63,9 +63,9 @@ func run(args []string) error {
 		}
 		switch args[0] {
 		case "up":
-			return database.MigrateUp(ctx, cfg.DatabaseURL)
+			return database.MigrateUp(ctx, cfg.MigrateDatabaseURL)
 		case "down":
-			return database.MigrateDown(ctx, cfg.DatabaseURL)
+			return database.MigrateDown(ctx, cfg.MigrateDatabaseURL)
 		}
 		return errors.New("usage: server migrate up|down")
 	case "create-user":
@@ -141,7 +141,7 @@ func newService(cfg config.Config) (service.Service, error) {
 
 func (p *program) Start(service.Service) error {
 	ctx := context.Background()
-	if err := database.MigrateUp(ctx, p.cfg.DatabaseURL); err != nil {
+	if err := database.MigrateUp(ctx, p.cfg.MigrateDatabaseURL); err != nil {
 		return err
 	}
 	pool, err := database.Open(ctx, p.cfg.DatabaseURL)

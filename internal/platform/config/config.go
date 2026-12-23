@@ -18,27 +18,32 @@ const (
 
 // Config holds the server settings.
 type Config struct {
-	Mode          Mode
-	DatabaseURL   string
-	ListenAddr    string
+	Mode               Mode
+	DatabaseURL        string // the server's login (ca_server), with only ca_runtime's permissions
+	MigrateDatabaseURL string // the table owner, used only to run migrations
+	ListenAddr         string
 	SessionTTL    time.Duration
 	SecureCookies bool // true in web mode, where HTTPS is terminated by the proxy
 }
 
-// Load reads CA_MODE, CA_DATABASE_URL, CA_LISTEN_ADDR and CA_SESSION_TTL.
+// Load reads CA_MODE, CA_DATABASE_URL, CA_MIGRATE_DATABASE_URL, CA_LISTEN_ADDR and CA_SESSION_TTL.
 func Load() (Config, error) { return load(os.Getenv) }
 
 func load(getenv func(string) string) (Config, error) {
 	c := Config{
-		Mode:        Mode(orDefault(getenv("CA_MODE"), string(ModeOffline))),
-		DatabaseURL: getenv("CA_DATABASE_URL"),
-		ListenAddr:  orDefault(getenv("CA_LISTEN_ADDR"), ":8080"),
+		Mode:               Mode(orDefault(getenv("CA_MODE"), string(ModeOffline))),
+		DatabaseURL:        getenv("CA_DATABASE_URL"),
+		MigrateDatabaseURL: getenv("CA_MIGRATE_DATABASE_URL"),
+		ListenAddr:         orDefault(getenv("CA_LISTEN_ADDR"), ":8080"),
 	}
 	if c.Mode != ModeOffline && c.Mode != ModeWeb {
 		return Config{}, fmt.Errorf("CA_MODE must be %q or %q", ModeOffline, ModeWeb)
 	}
 	if c.DatabaseURL == "" {
 		return Config{}, errors.New("CA_DATABASE_URL is required")
+	}
+	if c.MigrateDatabaseURL == "" {
+		return Config{}, errors.New("CA_MIGRATE_DATABASE_URL is required")
 	}
 	ttl, err := time.ParseDuration(orDefault(getenv("CA_SESSION_TTL"), "12h"))
 	if err != nil || ttl <= 0 {

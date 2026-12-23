@@ -15,8 +15,12 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
 )
 
-// EnvVar names the connection URL of a role that may create databases.
+// EnvVar names the connection URL of a role that may create databases and is a member of
+// RuntimeRole (see db/setup-roles.sql).
 const EnvVar = "CA_TEST_DATABASE_URL"
+
+// RuntimeRole holds the server's permissions. New switches every connection to it.
+const RuntimeRole = "ca_runtime"
 
 // NewURL creates an empty database, drops it when the test ends, and returns its URL.
 // The test fails if EnvVar is not set: database tests are never skipped silently.
@@ -54,15 +58,42 @@ func NewURL(t *testing.T) string {
 	return u.String()
 }
 
-// New creates a migrated test database and returns a pool connected to it.
+// New creates a migrated test database and returns a pool whose connections run as
+// RuntimeRole, so tests get the same permissions as the server.
 func New(t *testing.T) *pgxpool.Pool {
 	t.Helper()
+	return open(t, migrated(t), "SET ROLE "+RuntimeRole)
+}
+
+// NewOwner is like New but connects as the table owner. Use it only to test what even the
+// owner must not be able to do.
+func NewOwner(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	return open(t, migrated(t), "")
+}
+
+func migrated(t *testing.T) string {
+	t.Helper()
 	dbURL := NewURL(t)
-	ctx := context.Background()
-	if err := database.MigrateUp(ctx, dbURL); err != nil {
+	if err := database.MigrateUp(context.Background(), dbURL); err != nil {
 		t.Fatal(err)
 	}
-	pool, err := database.Open(ctx, dbURL)
+	return dbURL
+}
+
+func open(t *testing.T, dbURL, onConnect string) *pgxpool.Pool {
+	t.Helper()
+	cfg, err := pgxpool.ParseConfig(dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if onConnect != "" {
+		cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+			_, err := c.Exec(ctx, onConnect)
+			return err
+		}
+	}
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

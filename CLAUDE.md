@@ -109,16 +109,24 @@ docs/plan.md          The full plan
 
 ## Commands
 
-Settings are environment variables: `CA_DATABASE_URL` (required), `CA_MODE` (`offline` or
-`web`, default `offline`), `CA_LISTEN_ADDR` (default `:8080`), `CA_SESSION_TTL` (default `12h`).
-Database tests need `CA_TEST_DATABASE_URL`: a role with CREATEDB, connected to any database.
-Each test package creates and drops its own `ca_test_*` database. Tests fail, not skip, if it is unset.
+Settings are environment variables: `CA_DATABASE_URL` (required; the `ca_server` login),
+`CA_MIGRATE_DATABASE_URL` (required; the table owner, used only for migrations), `CA_MODE`
+(`offline` or `web`, default `offline`), `CA_LISTEN_ADDR` (default `:8080`), `CA_SESSION_TTL`
+(default `12h`).
+Database tests need `CA_TEST_DATABASE_URL`: the owner role (CREATEDB, member of `ca_runtime`),
+connected to any database. Each test package creates and drops its own `ca_test_*` database and
+runs as `ca_runtime`, like the server. Tests fail, not skip, if it is unset.
+
+Database roles are created once per PostgreSQL install by `db/setup-roles.sql` (run as a
+superuser; see the file). Every migration that adds a table must grant it to `ca_runtime`;
+`audit_log` gets SELECT and INSERT only.
 
 On the developer PC these are set by `. $env:USERPROFILE\.ca-compliance-dev\env.ps1` (PowerShell).
 That folder also holds the local PostgreSQL passwords; it is outside the repo.
 
 | Task | Command (repo root unless noted) |
 | --- | --- |
+| Create DB roles (once) | `psql -U postgres -v owner=ca_app -v server_password=... -f db/setup-roles.sql` |
 | Test (all Go) | `go test ./...` |
 | Test one package | `go test ./internal/platform/auth/` |
 | Lint Go | `golangci-lint run ./...` |
