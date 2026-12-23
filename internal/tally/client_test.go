@@ -2,43 +2,19 @@ package tally
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally/tallytest"
 )
 
-// fakeTally replays the saved replies in testdata, choosing by the request's collection ID
-// and, for vouchers, its from-date. It fails the test on any other request.
 func fakeTally(t *testing.T) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		req := string(body)
-		var file string
-		switch {
-		case strings.Contains(req, "<ID>CALedgers</ID>"):
-			file = "testdata/ledgers.xml"
-		case strings.Contains(req, "<ID>CASalesVouchers</ID>") && strings.Contains(req, "<SVFROMDATE>20260401</SVFROMDATE>"):
-			file = "testdata/vouchers-202604.xml"
-		case strings.Contains(req, "<ID>CASalesVouchers</ID>") && strings.Contains(req, "<SVFROMDATE>20260501</SVFROMDATE>"):
-			file = "testdata/vouchers-202605.xml"
-		default:
-			t.Errorf("unexpected Tally request: %s", req)
-			http.Error(w, "unexpected", http.StatusBadRequest)
-			return
-		}
-		b, err := os.ReadFile(file)
-		if err != nil {
-			t.Error(err)
-		}
-		_, _ = w.Write(b)
-	}))
+	srv := tallytest.New()
 	t.Cleanup(srv.Close)
 	return srv
 }

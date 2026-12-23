@@ -3,10 +3,6 @@ package tally_test
 import (
 	"context"
 	"errors"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,19 +14,12 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database/dbtest"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally/tallytest"
 )
 
 func replay(t *testing.T) string {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		file := "testdata/ledgers.xml"
-		if strings.Contains(string(b), "CASalesVouchers") {
-			file = "testdata/vouchers-202604.xml"
-		}
-		data, _ := os.ReadFile(file)
-		_, _ = w.Write(data)
-	}))
+	srv := tallytest.New()
 	t.Cleanup(srv.Close)
 	return srv.URL
 }
