@@ -181,3 +181,23 @@ func hashToken(token string) []byte {
 func toUser(r dbgen.User) User {
 	return User{ID: r.ID, FirmID: r.FirmID, Email: r.Email, Name: r.Name, Role: Role(r.Role)}
 }
+
+// Person is a user as shown in pickers, without contact details.
+type Person struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Role Role   `json:"role"`
+}
+
+// ListPeople returns the firm's active users by name.
+func (s *Service) ListPeople(ctx context.Context, firmID int64) ([]Person, error) {
+	rows, err := dbgen.New(s.pool).ListFirmUsers(ctx, firmID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Person, len(rows))
+	for i, r := range rows {
+		out[i] = Person{ID: r.ID, Name: r.Name, Role: Role(r.Role)}
+	}
+	return out, nil
+}

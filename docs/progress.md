@@ -2,43 +2,37 @@
 
 ## Current step
 
-Step 2 of 6: first slice, end to end (test company, Tally pull, GSTR-1 against the filed return,
-findings on a basic review screen). Merged into `main` (PR #3, 2026-12-23). Step 2 is finished
-once a real TallyPrime pull and a CA check have been done (Next steps 1 and 2).
+Step 3 of 6: Spec 1, company onboarding and form decision. Plan approved 2026-12-23, built as
+five PRs in order: 3a company details, 3b onboarding questions, 3c which forms apply (rules),
+3d due dates, calendar and backlog, 3e required documents. Now on 3a (`spec1/company-details`).
+Step 2 is merged; its real-Tally pull and CA check are still open (see In progress).
 
 ## Done
 
 Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally and in CI).
 
 - 2026-12-22 Step 1 foundation: config, money (int64 paise), login and roles, audit log, React shell
-- 2026-12-23 Step 1 merged (PR #1); restricted database role merged (PR #2): server runs as
-  `ca_server`, cannot change or delete audit rows (tested)
-- 2026-12-23 Migration 00003: GSTINs, Tally pulls, vouchers, filed returns, runs, findings
-  (evidence tables are SELECT and INSERT only for the server)
-- 2026-12-23 `create-company` (GSTIN must contain the PAN); companies limited to the user's firm
-- 2026-12-23 Tally pull of ledgers and sales vouchers into a snapshot, audited
-- 2026-12-23 GSTR-1 from books (B2B; unregistered by place of supply and rate) and filed GSTR-1
-  parser (B2B, B2CS + B2CL); amounts read as text into paise
-- 2026-12-23 Reconciliation: clean April gives zero differences; planted May finds all 10
-  (3 planted differences and their effect on fields and month totals); "differs by", both values
-- 2026-12-23 API and screens: companies, pull, upload, reconcile, findings table; Playwright
-  test covers the whole flow for both months
-- 2026-12-23 Step 2 merged into `main` (PR #3); CI green on Linux and Windows, Playwright included
+- 2026-12-23 Restricted database role (PR #2): server runs as `ca_server`, cannot change audit rows
+- 2026-12-23 Step 2 first slice (PR #3): companies, Tally pull of sales vouchers, GSTR-1 from
+  books and filed GSTR-1 parser, reconciliation (clean month zero differences, planted month all
+  10 found), API, findings screen, Playwright test of the whole flow
 
 ## In progress
 
-On `main`, working but not fully verified:
-
-- Tally request and reply formats are hand-written: not yet checked against a real TallyPrime
-- GSTR-1 mapping, match rules and GST state codes: "needs CA check"
-- Windows service install not tried (needs admin; the installer must also run `db/setup-roles.sql`)
+- 3a on `spec1/company-details`: not started yet
+- From step 2: Tally XML is hand-written (needs one real TallyPrime pull); GSTR-1 mapping, match
+  rules and GST state codes need a CA check; Windows service install not tried
 
 ## Next steps
 
-1. **Exact next step:** one real TallyPrime pull of the test company (you or the tester); fix the
-   XML in `internal/tally` and its saved replies if Tally's differ
-2. A CA checks the GSTR-1 mapping, match rules and the GST state code list
-3. Then step 3: Spec 1, company onboarding and form decision (plan first, for approval)
+1. **Exact next step:** 3a company details: migration for the 1.2 fields (CIN, TAN, address,
+   contacts, GSTIN type and frequency, registrations, directors, signatories and DSC, auditor,
+   accounting software), create and edit screens, format checks, tests; open the PR
+2. 3b onboarding questions (1.3) as a JSON question tree; answers audited
+3. 3c forms catalogue (old and new numbers), thresholds as data, one expr rule per 1.4 row with a
+   passing and failing test
+4. 3d due-date rules and extensions as data; calendar and backlog (the September case)
+5. 3e required document list (1.6)
 
 ## Decisions
 
@@ -48,19 +42,25 @@ On `main`, working but not fully verified:
 - Money in JSON is integer paise; TypeScript formats it by splitting digits
 - Two database logins: owner for migrations, `ca_server` for the server
 - golangci-lint (with gofmt) and oxlint; CI builds on Windows and Linux; LF line endings
-- Step 2 S1: Tally tests replay hand-written replies (`tallytest`); real-Tally check still needed
-- Step 2 S2/S3: B2B invoice by invoice; unregistered sales as B2CS + B2CL together by place of
-  supply and rate, so no B2CL threshold is needed
-- Step 2 S5/S6: exact to the paisa; B2B paired by customer GSTIN and invoice number (case and
-  spaces ignored). A different date is reported as a difference, not as two unmatched invoices
-- GST rate of an unregistered sale comes from the voucher's tax ledgers; a voucher with no single
-  rate or no place of supply is listed as "not compared — check by hand", never guessed
-- Cancelled Tally vouchers are not stored; one Tally company is assumed to hold one GSTIN's books
-- Filed-return sections other than B2B, B2CS and B2CL are listed as not compared
-- TanStack Table v9 (current release); `tools/e2eserver` starts a throwaway app for Playwright
+- Step 2: Tally tests replay hand-written replies; B2B invoice by invoice, unregistered sales as
+  B2CS + B2CL by place of supply and rate; exact to the paisa; nothing guessed, unclear items noted
+- Step 3 O1: a threshold or due date the plan does not give is stored without a value and shows
+  as "cannot decide: value not yet entered" until a CA supplies it (one migration per value)
+- Step 3 O2: rules and thresholds change only through migrations reviewed in a PR
+- Step 3 O3: all roles enter company details and answers; approving forms stays CA-only (Spec 3)
+- Step 3 O4: the server decides which questions show; conditions live only in Go
+- Step 3 O5: monthly re-check and alerts wait for step 4 (needs payroll and export data); the form
+  list is re-evaluated whenever an answer changes
+- Step 3 O6: document list only; upload and encrypted storage get their own plan after 3e
+- Step 3 O7: `create-company` stays for scripts and tests; screens are the normal way
+- Step 3 O8: `expr-lang/expr` added for rules (in the plan); nothing else new
 
 ## Open questions
 
-- For you: a portal GSTR-1 JSON with invented values, to confirm the parser (S4)
-- For you or a CA: which CA will check the GSTR-1 mapping, match rules and state codes, and when?
-- For you: is one Tally company per GSTIN right for your clients? (affects multi-GSTIN companies)
+- For you or a CA: values the plan does not give (thresholds: small company, CSR, tax audit,
+  cost audit sectors, PT and LWF states, contract labour, MSME, MAT; due dates: DIR-3 KYC, ADT-1,
+  MGT-8, PMT-06, GSTR-6, ITC-04, LUT, CSR-2, CRA-2/4, Forms 131, 145/146, 165, 67, POSH, labour
+  returns, PT/LWF; QRMP 22nd/24th states; the date new income-tax form numbers start)
+- For you or a CA: confirm the expected results for the five test company profiles (3c, 3d)
+- For you: a portal GSTR-1 JSON with invented values, to confirm the step 2 parser
+- For you: is one Tally company per GSTIN right for your clients?
