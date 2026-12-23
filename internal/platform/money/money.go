@@ -46,7 +46,7 @@ func Parse(s string) (Paise, error) {
 		if u > 1<<63 {
 			return 0, errInvalid
 		}
-		return Paise(-int64(u - 1) - 1), nil
+		return Paise(-int64(u-1) - 1), nil
 	}
 	if u > 1<<63-1 {
 		return 0, errInvalid

@@ -30,10 +30,62 @@ type Company struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type CompanyGstin struct {
+	ID        int64
+	FirmID    int64
+	CompanyID int64
+	Gstin     string
+	CreatedAt pgtype.Timestamptz
+}
+
+type FiledReturn struct {
+	ID         int64
+	FirmID     int64
+	CompanyID  int64
+	Gstin      string
+	Form       string
+	Period     string
+	FileSha256 []byte
+	Raw        []byte
+	UploadedBy int64
+	UploadedAt pgtype.Timestamptz
+}
+
+type Finding struct {
+	ID          int64
+	FirmID      int64
+	RunID       int64
+	Kind        string
+	Field       string
+	MatchKey    string
+	BooksPaise  pgtype.Int8
+	FiledPaise  pgtype.Int8
+	BooksSource string
+	FiledSource string
+	Message     string
+}
+
 type Firm struct {
 	ID        int64
 	Name      string
 	CreatedAt pgtype.Timestamptz
+}
+
+type GstState struct {
+	Code string
+	Name string
+}
+
+type ReconRun struct {
+	ID            int64
+	FirmID        int64
+	CompanyID     int64
+	Gstin         string
+	Period        string
+	PullID        int64
+	FiledReturnID int64
+	RanBy         int64
+	RanAt         pgtype.Timestamptz
 }
 
 type Session struct {
@@ -41,6 +93,17 @@ type Session struct {
 	UserID    int64
 	CreatedAt pgtype.Timestamptz
 	ExpiresAt pgtype.Timestamptz
+}
+
+type TallyPull struct {
+	ID           int64
+	FirmID       int64
+	CompanyID    int64
+	FromDate     pgtype.Date
+	ToDate       pgtype.Date
+	PulledBy     int64
+	PulledAt     pgtype.Timestamptz
+	VoucherCount int32
 }
 
 type User struct {
@@ -52,4 +115,28 @@ type User struct {
 	PasswordHash string
 	Active       bool
 	CreatedAt    pgtype.Timestamptz
+}
+
+type Voucher struct {
+	ID            int64
+	FirmID        int64
+	CompanyID     int64
+	Fy            string
+	PullID        int64
+	TallyGuid     string
+	VoucherType   string
+	VoucherNumber string
+	VoucherDate   pgtype.Date
+	PartyName     string
+	PartyGstin    string
+	PlaceOfSupply string
+}
+
+type VoucherLine struct {
+	ID          int64
+	VoucherID   int64
+	LedgerName  string
+	Kind        string
+	RateBp      int32
+	AmountPaise int64
 }

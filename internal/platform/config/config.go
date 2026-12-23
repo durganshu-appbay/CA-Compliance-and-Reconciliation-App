@@ -22,8 +22,8 @@ type Config struct {
 	DatabaseURL        string // the server's login (ca_server), with only ca_runtime's permissions
 	MigrateDatabaseURL string // the table owner, used only to run migrations
 	ListenAddr         string
-	SessionTTL    time.Duration
-	SecureCookies bool // true in web mode, where HTTPS is terminated by the proxy
+	SessionTTL         time.Duration
+	SecureCookies      bool // true in web mode, where HTTPS is terminated by the proxy
 }
 
 // Load reads CA_MODE, CA_DATABASE_URL, CA_MIGRATE_DATABASE_URL, CA_LISTEN_ADDR and CA_SESSION_TTL.
