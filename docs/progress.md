@@ -2,10 +2,9 @@
 
 ## Current step
 
-Step 3 of 6: Spec 1, company onboarding and form decision. Plan approved 2026-12-23, built as
-five PRs in order: 3a company details, 3b onboarding questions, 3c which forms apply (rules),
-3d due dates, calendar and backlog, 3e required documents. 3a and 3b are merged (PRs #4, #5);
-3c and 3d are merged (PRs #6, #7); 3e is next. Step 2's real-Tally pull and CA check are still open.
+Step 3 of 6 (Spec 1, company onboarding and form decision) is done: 3a to 3e are merged
+(PRs #4 to #8). Before step 4 the developer wants a round of unit testing. Step 2's real-Tally
+pull and the CA checks are still open (see In progress).
 
 ## Done
 
@@ -19,24 +18,26 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   answers saved on change and checked by type, audited
 - 2026-12-23 3c which forms apply (PR #6): 45 forms, 7 thresholds, 34 rules (1.4) each with a
   passing and failing test; five 1.8 profiles get exactly their forms; "cannot decide" with reasons
-- 2026-12-23 3d due dates, calendar and backlog (PR #7): 47 due-date rules as data (23 with the
-  plan's dates, 24 stored without a value), extensions, forms already filed with acknowledgement
-  numbers (audited); calendar per company and GSTIN by filing frequency; backlog before the
-  onboarding month; all five profiles pass the September case; Calendar tab with "Record filing"
+- 2026-12-23 3d due dates, calendar and backlog (PR #7): 47 due-date rules (23 with the plan's
+  dates), extensions, filings with acknowledgement numbers; calendar per company and GSTIN;
+  backlog before the onboarding month; all five profiles pass the September case
+- 2026-12-23 3e required documents (PR #8): 38 documents of 1.6 as data with conditions over the
+  answers; "only if not in Tally" left out for Tally users; five profiles get exactly their lists
+- Spec 1 "done when" (1.8): the five profiles produce their form list, calendar, backlog and
+  document list (Go tests), and September onboarding shows April to August as backlog. The
+  expected results were worked out from the rules and still need a CA's confirmation
 
 ## In progress
 
 - From step 2: Tally XML is hand-written (needs one real TallyPrime pull); GSTR-1 mapping, match
   rules and GST state codes need a CA check; Windows service install not tried
-- Every rule and threshold is "needs CA check"; the five profiles' expected forms were worked out
-  from the rules and need a CA's confirmation
+- Every rule, threshold, due date and document condition is "needs CA check"
 
 ## Next steps
 
-1. **Exact next step:** 3e on branch `spec1/documents`: the required document list (1.6) as
-   data, tied to the answers and forms; "only if not in Tally" items left out for Tally users;
-   tests for the five profiles
-2. Tell the developer Spec 1 is done; then a round of unit testing (developer's request)
+1. **Exact next step:** the developer's round of unit testing of Spec 1 (wait for their plan)
+2. A CA confirms the rules, due dates, document list and the five profiles' expected results
+3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
 ## Decisions
 
@@ -50,25 +51,22 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - Step 3 O1–O8: missing values stored without a value ("cannot decide"); rules change only by
   migration; all roles onboard, only the CA approves (Spec 3); server decides which questions
   show; monthly re-check and alerts in step 4; documents list only (upload later); expr added
-- 3b: facts already in the details are not asked again; "10 or more employees" comes from the count
-- 3c: CIN is required for companies (and until the entity type is answered), an LLPIN for an
-  LLP, neither for a partnership or proprietorship (developer left it to Claude)
-- 3c: question set v2 adds "Does it pay MAT?", which 1.4 needs and 1.3 does not ask
-- 3c: a rule applies when its condition is true; it "cannot decide" when false or not evaluable
-  while a question it reads is unanswered (followed back through hidden questions) or a
-  threshold has no value; otherwise it does not apply
-- 3d: the calendar lists what is due in the current financial year (including last year's annual
-  returns); backlog = due before the onboarding month and not recorded as filed; AOC-4 and MGT-7
-  use "Date of the last AGM" only when that AGM was after the year ended
+- 3b: facts already in the details are not asked again; forms already filed are recorded in 3d
+- 3c: CIN for companies (and until the entity type is answered), LLPIN for LLPs, neither for
+  partnerships and proprietorships; question set v2 adds "Does it pay MAT?"
+- 3c: a rule applies when true; "cannot decide" when false or not evaluable while an input it
+  reads is unknown (followed back through hidden questions); otherwise it does not apply
+- 3d: the calendar lists what falls due in the current financial year; backlog = due before the
+  onboarding month, not filed; AOC-4/MGT-7 use the last AGM only if held after the year ended
+- 3e: "large companies (extra)" has no size test in the plan, so each extra document is tied to
+  the fact that calls for it (several GSTINs, e-invoicing, several states, ERP software, etc.)
 
 ## Open questions
 
-- For you or a CA: values the plan does not give (due dates: DIR-3 KYC, ADT-1, MGT-8, PMT-06,
-  GSTR-6, ITC-04, LUT, CSR-2, CRA-2/4, Forms 131, 145/146, 165, 67, POSH, labour returns, PT/LWF;
-  QRMP 22nd/24th states; the date new income-tax form numbers start)
-- For you or a CA: plan 1.4 covers only company forms for income tax and company law. LLPs,
-  partnerships and proprietorships need others (e.g. their ITR and LLP annual filings), which are
-  not in the plan, so none are shown for them [NEEDS CLARIFICATION]
+- For you or a CA: due dates the plan does not give (PMT-06, GSTR-6, ITC-04, LUT, DIR-3 KYC,
+  ADT-1, MGT-7A, MGT-8, AOC-4 variants, CSR-2, CRA-2/4, Forms 131, 145/146, 165, 67, 66, PT, LWF,
+  labour returns, POSH), the QRMP GSTR-3B 22nd/24th states, when new income-tax numbers start
+- For you or a CA: plan 1.4 covers only company income-tax and company-law forms; LLPs,
+  partnerships and proprietorships need others, not in the plan [NEEDS CLARIFICATION]
 - For you or a CA: the choices for "tax regime" (now: normal, concessional, not sure)
-- For you or a CA: confirm the five profiles' expected results (3c forms; 3d calendars next)
 - For you: a portal GSTR-1 JSON with invented values; is one Tally company per GSTIN right?

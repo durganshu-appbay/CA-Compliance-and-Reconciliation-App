@@ -120,6 +120,16 @@ type CompanySignatory struct {
 	DscExpiry  pgtype.Date
 }
 
+type DocumentRequirement struct {
+	Code       string
+	Name       string
+	Grouping   string
+	Condition  string
+	NotInTally bool
+	Position   int32
+	CaChecked  bool
+}
+
 type DueDateExtension struct {
 	ID           int64
 	FormCode     string

@@ -105,3 +105,21 @@ func TestCalendarAndFilingsThroughTheAPI(t *testing.T) {
 		t.Errorf("the same period again: %d, want 400", rec.Code)
 	}
 }
+
+func TestDocumentsThroughTheAPI(t *testing.T) {
+	h, _ := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
+	c := login(t, h)
+	rec := do(h, http.MethodPost, "/api/companies", `{"legalName":"Test Care Clinics LLP","pan":"AAAFT5005E","gstins":[]}`, c)
+	var co companies.Company
+	if err := json.NewDecoder(rec.Body).Decode(&co); err != nil {
+		t.Fatal(err)
+	}
+	rec = do(h, http.MethodGet, "/api/companies/"+strconv.FormatInt(co.ID, 10)+"/documents", "", c)
+	var v onboarding.DocumentsView
+	if err := json.NewDecoder(rec.Body).Decode(&v); err != nil || rec.Code != http.StatusOK || len(v.Documents) == 0 {
+		t.Fatalf("documents: %d %v %+v", rec.Code, err, v)
+	}
+	if v.Documents[0].Code != "PAN" || v.Documents[0].Status != onboarding.Applies {
+		t.Errorf("first document: %+v, want PAN, needed", v.Documents[0])
+	}
+}

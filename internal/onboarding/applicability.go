@@ -3,6 +3,7 @@ package onboarding
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -44,9 +45,65 @@ type FormsView struct {
 	NotApplicable int          `json:"notApplicable"`
 }
 
-// factQRMP is derived from the company details: true if any GSTIN files quarterly (QRMP),
-// false if none does, unknown (nil) if a GSTIN's frequency has not been entered.
-const factQRMP = "any_gstin_qrmp"
+// Facts derived from the company details rather than asked.
+const (
+	// factQRMP: true if any GSTIN files quarterly (QRMP), false if none does, unknown (nil) if a
+	// GSTIN's frequency has not been entered.
+	factQRMP = "any_gstin_qrmp"
+	// factSoftware: the accounting software (tally, other or none); unknown until it is entered.
+	factSoftware = "accounting_software"
+	// factGSTINCount: the number of GSTINs entered.
+	factGSTINCount = "gstin_count"
+	// factMidYear: the company was onboarded in a month other than April.
+	factMidYear = "mid_year"
+)
+
+// derivedTypes gives each derived fact a value of its type, for type-checking conditions.
+var derivedTypes = map[string]any{factQRMP: false, factSoftware: "", factGSTINCount: int64(0), factMidYear: false}
+
+// derivedWaiting says what to fill in when a derived fact is unknown.
+var derivedWaiting = map[string]string{
+	factQRMP:     "Company details: the filing frequency of each GSTIN",
+	factSoftware: "Company details: the accounting software",
+}
+
+// companyFacts returns the company's question set, its answers to the questions that show,
+// plus the derived facts, and which questions show.
+func companyFacts(ctx context.Context, q *dbgen.Queries, companyID int64) (*questionSet, map[string]any, map[string]bool, error) {
+	qs, answers, err := load(ctx, q, companyID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	visible, err := qs.visibleKeys(answers)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	facts := map[string]any{}
+	for k, v := range answers {
+		if visible[k] {
+			facts[k] = v
+		}
+	}
+	gstins, err := q.ListCompanyGSTINs(ctx, companyID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	facts[factQRMP] = anyQRMP(gstins)
+	facts[factGSTINCount] = int64(len(gstins))
+	software, err := q.CompanySoftware(ctx, companyID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if software != "" {
+		facts[factSoftware] = software
+	}
+	onboarded, err := q.CompanyOnboardedOn(ctx, companyID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	facts[factMidYear] = onboarded.Time.Month() != time.April
+	return qs, facts, visible, nil
+}
 
 const thresholdPrefix = "t_"
 
@@ -74,26 +131,10 @@ func (s *Service) Forms(ctx context.Context, u auth.User, companyID int64, asOf 
 	if err := checkCompany(ctx, q, u, companyID); err != nil {
 		return FormsView{}, err
 	}
-	qs, answers, err := load(ctx, q, companyID)
+	qs, facts, visible, err := companyFacts(ctx, q, companyID)
 	if err != nil {
 		return FormsView{}, err
 	}
-	visible, err := qs.visibleKeys(answers)
-	if err != nil {
-		return FormsView{}, err
-	}
-	facts := map[string]any{}
-	for k, v := range answers {
-		if visible[k] {
-			facts[k] = v
-		}
-	}
-	gstins, err := q.ListCompanyGSTINs(ctx, companyID)
-	if err != nil {
-		return FormsView{}, err
-	}
-	facts[factQRMP] = anyQRMP(gstins)
-
 	thresholds, err := loadThresholds(ctx, q, asOf)
 	if err != nil {
 		return FormsView{}, err
@@ -167,10 +208,10 @@ func decide(r rule, qs *questionSet, facts map[string]any, visible map[string]bo
 			} else {
 				env[ref] = *t.value
 			}
-		case ref == factQRMP:
+		case derivedTypes[ref] != nil:
 			env[ref] = facts[ref]
 			if facts[ref] == nil {
-				waiting = append(waiting, "Company details: the filing frequency of each GSTIN")
+				waiting = append(waiting, derivedWaiting[ref])
 			}
 		default:
 			env[ref] = facts[ref]
@@ -247,7 +288,7 @@ func loadRules(ctx context.Context, q *dbgen.Queries, qs *questionSet, threshold
 // typedEnv gives every name a rule may read a value of its type, so conditions type-check
 // (e.g. a money answer compared with a threshold). At run time unanswered names are nil.
 func typedEnv(qs *questionSet, thresholds map[string]threshold) map[string]any {
-	env := map[string]any{factQRMP: false}
+	env := maps.Clone(derivedTypes)
 	for k, q := range qs.byKey {
 		switch q.Type {
 		case TypeYesNo:

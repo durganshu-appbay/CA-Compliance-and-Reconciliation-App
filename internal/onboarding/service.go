@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -95,7 +96,7 @@ func (s *Service) Save(ctx context.Context, u auth.User, companyID int64, change
 
 		verr := ValidationError{}
 		stored := map[string]json.RawMessage{}
-		next := maps(answers)
+		next := maps.Clone(answers)
 		for key, raw := range changes {
 			question, ok := qs.byKey[key]
 			if !ok {
@@ -221,12 +222,4 @@ func view(qs *questionSet, answers map[string]any) (View, error) {
 		}
 	}
 	return v, nil
-}
-
-func maps(m map[string]any) map[string]any {
-	out := make(map[string]any, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
-	return out
 }

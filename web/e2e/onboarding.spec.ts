@@ -64,3 +64,24 @@ test('the forms list follows the answers', async ({ page }) => {
   // Still undecided, and says what it is waiting for.
   await expect(page.getByTestId('cannot-decide')).toContainText('Answer: Is it a small company under the Companies Act?')
 })
+
+test('the document list follows the answers and the accounting software', async ({ page }) => {
+  await signIn(page)
+  await page.getByLabel('Legal name').fill('Test Documents LLP')
+  await page.getByLabel('PAN').fill('AAAFD4444D')
+  await page.getByRole('button', { name: 'Add company' }).click()
+
+  await page.getByRole('tab', { name: 'Documents' }).click()
+  await expect(page.getByTestId('doc-PAN')).toBeVisible()
+  await expect(page.getByTestId('documents-undecided')).toContainText('Bank statements: Company details: the accounting software')
+
+  // Books in Tally: bank statements are no longer asked for.
+  await page.getByRole('tab', { name: 'Details' }).click()
+  await page.getByLabel('Accounting software').selectOption({ label: 'Tally' })
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await expect(page.getByTestId('missing-details')).not.toContainText('Accounting software')
+
+  await page.getByRole('tab', { name: 'Documents' }).click()
+  await expect(page.getByTestId('documents-summary')).toBeVisible()
+  await expect(page.getByText('Bank statements')).toHaveCount(0)
+})
