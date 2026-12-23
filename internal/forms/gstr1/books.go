@@ -1,0 +1,92 @@
+package gstr1
+
+import (
+	"slices"
+	"time"
+
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
+)
+
+// BookVoucher is a stored Tally sales voucher (see internal/tally).
+type BookVoucher struct {
+	Number     string
+	Date       time.Time
+	PartyGSTIN string // empty for an unregistered customer
+	POS        string // GST state code of the place of supply; empty if unknown
+	Lines      []BookLine
+}
+
+// BookLine is a voucher line: kind is sales, igst, cgst, sgst, cess, party or other.
+// RateBP is a tax ledger's own rate (CGST 9% = 900). Credits are positive.
+type BookLine struct {
+	Kind   string
+	RateBP int64
+	Amount money.Paise
+}
+
+// FromBooks builds this slice's GSTR-1 sections from the books. "needs CA check":
+//   - a voucher with a customer GSTIN is a B2B invoice; its value is the party line;
+//   - any other voucher is a sale to an unregistered customer, grouped by place of supply and
+//     GST rate. The rate is the IGST ledger's rate, or the CGST plus SGST ledgers' rates. A
+//     voucher with no clear single rate, or no place of supply, is not guessed: it becomes a note.
+func FromBooks(vouchers []BookVoucher) Return {
+	r := newReturn()
+	r.UnregSources = map[UnregKey][]string{}
+	for _, v := range vouchers {
+		var a Amounts
+		var value money.Paise
+		var igst, cgst, sgst []int64
+		for _, l := range v.Lines {
+			switch l.Kind {
+			case "sales":
+				a.Taxable += l.Amount
+			case "igst":
+				a.IGST += l.Amount
+				igst = addRate(igst, l.RateBP)
+			case "cgst":
+				a.CGST += l.Amount
+				cgst = addRate(cgst, l.RateBP)
+			case "sgst":
+				a.SGST += l.Amount
+				sgst = addRate(sgst, l.RateBP)
+			case "cess":
+				a.Cess += l.Amount
+			case "party":
+				value -= l.Amount // the customer's debit is negative
+			}
+		}
+		source := "Tally voucher " + v.Number
+
+		if v.PartyGSTIN != "" {
+			r.B2B = append(r.B2B, Invoice{CustomerGSTIN: v.PartyGSTIN, Number: v.Number, Date: v.Date,
+				Value: value, Amounts: a, Source: source})
+			continue
+		}
+
+		var rate int64
+		switch {
+		case len(igst) == 1 && len(cgst) == 0 && len(sgst) == 0:
+			rate = igst[0]
+		case len(igst) == 0 && len(cgst) == 1 && len(sgst) == 1:
+			rate = cgst[0] + sgst[0]
+		default:
+			r.Notes = append(r.Notes, source+" (unregistered customer) has no single GST rate, so it was not compared. Check it by hand.")
+			continue
+		}
+		if v.POS == "" {
+			r.Notes = append(r.Notes, source+" (unregistered customer) has no place of supply, so it was not compared. Check it by hand.")
+			continue
+		}
+		k := UnregKey{POS: v.POS, RateBP: rate}
+		r.addUnreg(k, a)
+		r.UnregSources[k] = append(r.UnregSources[k], source)
+	}
+	return r
+}
+
+func addRate(rates []int64, r int64) []int64 {
+	if slices.Contains(rates, r) {
+		return rates
+	}
+	return append(rates, r)
+}

@@ -5,6 +5,7 @@
 //	server [run]                                   start the server (migrates the database first)
 //	server migrate up|down                         apply all migrations, or roll back the last one
 //	server create-user -firm F -email E -name N -role R   add a user; reads the password from stdin
+//	server create-company -firm F -name N -pan P -gstin G  add a client company with one GSTIN
 //	server service install|uninstall|start|stop    manage the Windows service
 //
 // Settings come from environment variables; see internal/platform/config.
@@ -24,10 +25,13 @@ import (
 
 	"github.com/kardianos/service"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/web"
 )
 
@@ -70,6 +74,8 @@ func run(args []string) error {
 		return errors.New("usage: server migrate up|down")
 	case "create-user":
 		return createUser(ctx, cfg, args)
+	case "create-company":
+		return createCompany(ctx, cfg, args)
 	case "service":
 		if len(args) != 1 {
 			return errors.New("usage: server service install|uninstall|start|stop")
@@ -116,6 +122,28 @@ func createUser(ctx context.Context, cfg config.Config, args []string) error {
 	return nil
 }
 
+func createCompany(ctx context.Context, cfg config.Config, args []string) error {
+	fs := flag.NewFlagSet("create-company", flag.ContinueOnError)
+	firm := fs.String("firm", "", "CA firm name (must exist)")
+	name := fs.String("name", "", "company's legal name")
+	pan := fs.String("pan", "", "company PAN")
+	gstin := fs.String("gstin", "", "company GSTIN")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	c, err := companies.NewService(pool).Create(ctx, *firm, *name, *pan, *gstin)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Created company %d\n", c.ID)
+	return nil
+}
+
 // program runs the HTTP server under kardianos/service, which handles both console and Windows service runs.
 type program struct {
 	cfg  config.Config
@@ -148,9 +176,15 @@ func (p *program) Start(service.Service) error {
 	if err != nil {
 		return err
 	}
+	svc := server.Services{
+		Auth:      auth.NewService(pool, p.cfg.SessionTTL),
+		Companies: companies.NewService(pool),
+		Tally:     tally.NewService(pool, tally.NewClient(p.cfg.TallyURL)),
+		Recon:     recon.NewService(pool),
+	}
 	p.http = &http.Server{
 		Addr:              p.cfg.ListenAddr,
-		Handler:           server.New(p.cfg, auth.NewService(pool, p.cfg.SessionTTL), web.Dist()),
+		Handler:           server.New(p.cfg, svc, web.Dist()),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
