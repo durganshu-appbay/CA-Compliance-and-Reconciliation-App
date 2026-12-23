@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { CompanyDetailsForm } from '@/components/CompanyDetailsForm'
 import { FindingsTable } from '@/components/FindingsTable'
+import { FormsList } from '@/components/FormsList'
 import { OnboardingForm } from '@/components/OnboardingForm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,13 +20,14 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.'
 }
 
-type Tab = 'details' | 'questions' | 'gstr1'
+type Tab = 'details' | 'questions' | 'forms' | 'gstr1'
 
 export function CompanyPage({ company, onBack }: { company: Company; onBack: () => void }) {
   const [tab, setTab] = useState<Tab>('details')
   const tabs: { id: Tab; label: string }[] = [
     { id: 'details', label: 'Details' },
     { id: 'questions', label: 'Onboarding questions' },
+    { id: 'forms', label: 'Forms' },
     { id: 'gstr1', label: 'GSTR-1 reconciliation' },
   ]
   return (
@@ -53,6 +55,7 @@ export function CompanyPage({ company, onBack }: { company: Company; onBack: () 
       </div>
       {tab === 'details' && <CompanyDetailsForm companyId={company.id} />}
       {tab === 'questions' && <OnboardingForm companyId={company.id} />}
+      {tab === 'forms' && <FormsList companyId={company.id} />}
       {tab === 'gstr1' && <Gstr1Panel company={company} />}
     </div>
   )

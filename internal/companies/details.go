@@ -2,6 +2,7 @@ package companies
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -166,8 +167,53 @@ func getDetails(ctx context.Context, q *dbgen.Queries, firmID, id int64) (Detail
 	for _, x := range ss {
 		d.Signatories = append(d.Signatories, Signatory{Name: x.Name, Authorised: x.Authorised, HasDSC: x.HasDsc, DSCExpiry: fromDate(x.DscExpiry)})
 	}
-	d.Missing = missing(d)
+	a, err := loadAnswers(ctx, q, id)
+	if err != nil {
+		return Details{}, err
+	}
+	d.Missing = missing(d, a)
 	return d, nil
+}
+
+// answers are the onboarding answers (3b) that decide which details are required. Read
+// directly from company_answers: the onboarding package depends on this one, not the reverse.
+type answers struct {
+	entityType        string // "" when unanswered
+	deductsOrCollects bool   // any TDS payment type, or collects TCS
+	gstRegistered     bool
+	pfRegistered      bool
+	esicRegistered    bool
+	ptLWFStates       []string
+	hasEmployees      bool
+}
+
+func loadAnswers(ctx context.Context, q *dbgen.Queries, companyID int64) (answers, error) {
+	rows, err := q.ListCompanyAnswers(ctx, companyID)
+	if err != nil {
+		return answers{}, err
+	}
+	raw := map[string][]byte{}
+	for _, r := range rows {
+		raw[r.QuestionKey] = r.Value
+	}
+	var a answers
+	var payments []string
+	var collects bool
+	var employees int64
+	for key, dst := range map[string]any{
+		"entity_type": &a.entityType, "payment_types": &payments, "collects_tcs": &collects,
+		"gst_registered": &a.gstRegistered, "pf_registered": &a.pfRegistered, "esic_registered": &a.esicRegistered,
+		"pt_lwf_states": &a.ptLWFStates, "employees_total": &employees,
+	} {
+		if v, ok := raw[key]; ok {
+			if err := json.Unmarshal(v, dst); err != nil {
+				return answers{}, fmt.Errorf("answer %s: %w", key, err)
+			}
+		}
+	}
+	a.deductsOrCollects = len(payments) > 0 || collects
+	a.hasEmployees = employees > 0
+	return a, nil
 }
 
 // Update saves new details. d.Version must be the version the user started from. GSTINs can be
@@ -236,12 +282,13 @@ func (s *Service) Update(ctx context.Context, u auth.User, d Details) (Details, 
 		if out.Version != int(version) {
 			return fmt.Errorf("companies: version %d after update, want %d", out.Version, version)
 		}
+		stillMissing := out.Missing
 		old.Missing, out.Missing = nil, nil
 		if err := audit.Record(ctx, tx, audit.Entry{FirmID: u.FirmID, UserID: u.ID, Entity: "company",
 			EntityID: strconv.FormatInt(d.ID, 10), Action: "update", Old: old, New: out}); err != nil {
 			return err
 		}
-		out.Missing = missing(out)
+		out.Missing = stillMissing
 		return nil
 	})
 	if err != nil {
@@ -390,9 +437,11 @@ func validate(d, old Details, states []dbgen.StateCodesByNameRow, userIDs []int6
 	return v
 }
 
-// missing lists the required details of plan 1.2 that are not yet given. TAN, GSTINs and the
-// PF, ESIC, PT and LWF registrations depend on the onboarding answers; they are checked in 3b/3c.
-func missing(d Details) []string {
+// missing lists the required details of plan 1.2 that are not yet given. Some depend on the
+// onboarding answers: a CIN for a company (an LLPIN for an LLP, neither for a partnership or
+// proprietorship; required while the entity type is unanswered), TAN if it deducts or collects
+// tax at source, GSTINs if GST-registered, PF/ESIC codes if registered, PT or LWF per state.
+func missing(d Details, a answers) []string {
 	var m []string
 	add := func(label string, absent bool) {
 		if absent {
@@ -400,7 +449,13 @@ func missing(d Details) []string {
 		}
 	}
 	add("Trade name", d.TradeName == "")
-	add("CIN", d.CIN == "")
+	switch a.entityType {
+	case "llp":
+		add("LLPIN", d.CIN == "")
+	case "partnership", "proprietorship":
+	default:
+		add("CIN", d.CIN == "")
+	}
 	add("Date of incorporation", d.IncorporationDate == "")
 	add("Registered office address", d.RegisteredAddress == "")
 	add("Registered office state", d.RegisteredState == "")
@@ -422,6 +477,25 @@ func missing(d Details) []string {
 	add("Books maintained up to", d.BooksUpTo == "" && d.AccountingSoftware != "none")
 	add("Assigned trainee", d.TraineeID == nil)
 	add("Assigned manager", d.ManagerID == nil)
+
+	add("TAN (the company deducts or collects tax at source)", a.deductsOrCollects && d.TAN == "")
+	add("At least one GSTIN (the company is registered for GST)", a.gstRegistered && len(d.GSTINs) == 0)
+	for _, g := range d.GSTINs {
+		add("GSTIN "+g.GSTIN+": registration type", g.RegistrationType == "")
+		add("GSTIN "+g.GSTIN+": filing frequency", g.FilingFrequency == "")
+	}
+	has := func(kind, state string) bool {
+		return slices.ContainsFunc(d.Registrations, func(r Registration) bool {
+			return (r.Kind == kind || (kind == "pt_or_lwf" && (r.Kind == "pt" || r.Kind == "lwf"))) && r.StateCode == state
+		})
+	}
+	add("PF code", a.pfRegistered && !has("pf", ""))
+	add("ESIC code", a.esicRegistered && !has("esic", ""))
+	if a.hasEmployees {
+		for _, st := range a.ptLWFStates {
+			add("PT or LWF registration for state "+st, !has("pt_or_lwf", st))
+		}
+	}
 	if m == nil {
 		m = []string{}
 	}

@@ -69,7 +69,7 @@ func TestStoredQuestionSetIsValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Version != 1 || len(v.Sections) == 0 {
+	if v.Version != 2 || len(v.Sections) == 0 {
 		t.Errorf("version %d, %d sections", v.Version, len(v.Sections))
 	}
 }

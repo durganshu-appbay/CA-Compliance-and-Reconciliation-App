@@ -43,3 +43,29 @@ func TestOnboardingThroughTheAPI(t *testing.T) {
 		t.Errorf("invalid patch: %d %v %+v", rec.Code, err, verr)
 	}
 }
+
+func TestFormsThroughTheAPI(t *testing.T) {
+	h, _ := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
+	c := login(t, h)
+	rec := do(h, http.MethodPost, "/api/companies", `{"legalName":"Test Care Clinics LLP","pan":"AAAFT5005E","gstins":[]}`, c)
+	var co companies.Company
+	if err := json.NewDecoder(rec.Body).Decode(&co); err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/companies/" + strconv.FormatInt(co.ID, 10)
+	if rec := do(h, http.MethodPatch, base+"/onboarding", `{"answers":{"entity_type":"llp","pays_advance_tax":true}}`, c); rec.Code != http.StatusOK {
+		t.Fatalf("answers: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, http.MethodGet, base+"/forms", "", c)
+	var v onboarding.FormsView
+	if err := json.NewDecoder(rec.Body).Decode(&v); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("forms: %d %v", rec.Code, err)
+	}
+	status := map[string]string{}
+	for _, f := range v.Forms {
+		status[f.Code] = f.Status
+	}
+	if status["ADVANCE_TAX"] != onboarding.Applies || status["ITR6"] != "" || status["GSTR1"] != onboarding.CannotDecide {
+		t.Errorf("forms for an LLP paying advance tax, GST not answered: %v", status)
+	}
+}

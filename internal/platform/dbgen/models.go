@@ -8,6 +8,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ApplicabilityRule struct {
+	ID            string
+	Description   string
+	Condition     string
+	Forms         []string
+	EffectiveFrom pgtype.Date
+	EffectiveTo   pgtype.Date
+	CaChecked     bool
+}
+
 type AuditLog struct {
 	ID         int64
 	FirmID     int64
@@ -129,6 +139,14 @@ type Firm struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Form struct {
+	Code      string
+	Name      string
+	Authority string
+	NumberNew string
+	NumberOld string
+}
+
 type GstState struct {
 	Code string
 	Name string
@@ -168,6 +186,18 @@ type TallyPull struct {
 	PulledBy     int64
 	PulledAt     pgtype.Timestamptz
 	VoucherCount int32
+}
+
+type Threshold struct {
+	ID            int64
+	Key           string
+	Description   string
+	Unit          string
+	Value         pgtype.Int8
+	EffectiveFrom pgtype.Date
+	EffectiveTo   pgtype.Date
+	Source        string
+	CaChecked     bool
 }
 
 type User struct {

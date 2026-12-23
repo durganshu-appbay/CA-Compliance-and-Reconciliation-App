@@ -4,9 +4,8 @@
 
 Step 3 of 6: Spec 1, company onboarding and form decision. Plan approved 2026-12-23, built as
 five PRs in order: 3a company details, 3b onboarding questions, 3c which forms apply (rules),
-3d due dates, calendar and backlog, 3e required documents. 3a is merged (PR #4); 3b is built on
-`spec1/questions` with its PR open.
-Step 2 is merged; its real-Tally pull and CA check are still open (see In progress).
+3d due dates, calendar and backlog, 3e required documents. 3a and 3b are merged (PRs #4, #5);
+3c is merged (PR #6); 3d is next. Step 2's real-Tally pull and CA check are still open.
 
 ## Done
 
@@ -14,36 +13,32 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 - 2026-12-22 Step 1 foundation: config, money (int64 paise), login and roles, audit log, React shell
 - 2026-12-23 Restricted database role (PR #2): server runs as `ca_server`, cannot change audit rows
-- 2026-12-23 Step 2 first slice (PR #3): companies, Tally pull of sales vouchers, GSTR-1 from
-  books and filed GSTR-1 parser, reconciliation (clean month zero differences, planted month all
-  10 found), API, findings screen, Playwright test of the whole flow
-- 2026-12-23 3a company details (plan 1.2): migration 00004, create and edit screens, field checks
-  by the server shown next to each field, list of missing required details, stale edits refused,
-  GSTINs added but never removed, audited; Go and Playwright tests; merged (PR #4)
-- 2026-12-23 3b onboarding questions (plan 1.3, A to H): question set v1 as JSON (migration 00005),
-  showIf conditions in expr checked against known keys, server decides what shows, answers saved
-  on change and checked by type (money rupees text to paise), hidden answers refused, audited;
-  Questions tab; Go and Playwright tests
+- 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
+- 2026-12-23 3a company details (PR #4): plan 1.2 fields, field checks, missing list, audited
+- 2026-12-23 3b onboarding questions (PR #5): sections A to H as JSON, server-side conditions,
+  answers saved on change and checked by type, audited
+- 2026-12-23 3c which forms apply (PR #6): 45-form catalogue with old and new income-tax numbers,
+  7 thresholds from the plan with effective dates, 34 rules (one per row of 1.4) as expr
+  conditions; each rule has a passing and a failing test at the plan's boundaries; the five test
+  profiles of 1.8 get exactly their expected forms; unanswered or valueless inputs give "cannot
+  decide" with what is awaited; Forms tab; company details' missing list now follows the answers
 
 ## In progress
 
-- 3b on `spec1/questions`: PR open, waiting for CI and your go-ahead to merge
-- Not asked in 3b because the details hold them: incorporation date, GSTIN count and frequency;
-  "10 or more employees" is derived from the count. Forms already filed (H) move to 3d
-- TAN, GSTINs and PF/ESIC/PT/LWF are not yet in the missing list: 3c adds them, using the answers
-- CIN is not required for LLPs, partnerships and proprietorships; the field accepts an LLPIN and
-  the missing list will use the entity type from 3b [NEEDS CLARIFICATION: plan 1.2 says CIN is
-  always required]
 - From step 2: Tally XML is hand-written (needs one real TallyPrime pull); GSTR-1 mapping, match
   rules and GST state codes need a CA check; Windows service install not tried
+- Every rule and threshold is "needs CA check"; the five profiles' expected forms were worked out
+  from the rules and need a CA's confirmation
 
 ## Next steps
 
-1. **Exact next step:** get CI green on the 3b PR and merge it once you agree
-2. 3c forms catalogue (old and new numbers), thresholds as data, one expr rule per 1.4 row with a
-   passing and failing test
-3. 3d due-date rules and extensions as data; calendar and backlog (the September case)
-4. 3e required document list (1.6)
+1. **Exact next step:** 3d on branch `spec1/calendar`: due-date rules and extensions as data with
+   effective dates (values from plan 1.5; missing ones stored without a value and shown as
+   "cannot decide"); forms already filed (1.3 H) recorded per form and period; compliance
+   calendar per company and GSTIN; backlog from the start of the financial year to the
+   onboarding month; tests for the five profiles and the September case
+2. 3e required document list (1.6) as data, with "only if not in Tally" items left out for Tally users
+3. Tell the developer Spec 1 is done; then a round of unit testing (developer's request)
 
 ## Decisions
 
@@ -53,25 +48,26 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - Money in JSON is integer paise; TypeScript formats it by splitting digits
 - Two database logins: owner for migrations, `ca_server` for the server
 - golangci-lint (with gofmt) and oxlint; CI builds on Windows and Linux; LF line endings
-- Step 2: Tally tests replay hand-written replies; B2B invoice by invoice, unregistered sales as
-  B2CS + B2CL by place of supply and rate; exact to the paisa; nothing guessed, unclear items noted
-- Step 3 O1: a threshold or due date the plan does not give is stored without a value and shows
-  as "cannot decide: value not yet entered" until a CA supplies it (one migration per value)
-- Step 3 O2: rules and thresholds change only through migrations reviewed in a PR
-- Step 3 O3: all roles enter company details and answers; approving forms stays CA-only (Spec 3)
-- Step 3 O4: the server decides which questions show; conditions live only in Go
-- Step 3 O5: monthly re-check and alerts wait for step 4 (needs payroll and export data); the form
-  list is re-evaluated whenever an answer changes
-- Step 3 O6: document list only; upload and encrypted storage get their own plan after 3e
-- Step 3 O7: `create-company` stays for scripts and tests; screens are the normal way
-- Step 3 O8: `expr-lang/expr` added for rules (in the plan); nothing else new
+- Step 2: Tally tests replay hand-written replies; exact to the paisa; nothing guessed
+- Step 3 O1–O8: missing values stored without a value ("cannot decide"); rules change only by
+  migration; all roles onboard, only the CA approves (Spec 3); server decides which questions
+  show; monthly re-check and alerts in step 4; documents list only (upload later); expr added
+- 3b: facts already in the details are not asked again; "10 or more employees" comes from the count
+- 3c: CIN is required for companies (and until the entity type is answered), an LLPIN for an
+  LLP, neither for a partnership or proprietorship (developer left it to Claude)
+- 3c: question set v2 adds "Does it pay MAT?", which 1.4 needs and 1.3 does not ask
+- 3c: a rule applies when its condition is true; it "cannot decide" when false or not evaluable
+  while a question it reads is unanswered (followed back through hidden questions) or a
+  threshold has no value; otherwise it does not apply
 
 ## Open questions
 
-- For you or a CA: values the plan does not give (thresholds: small company, CSR, tax audit,
-  cost audit sectors, PT and LWF states, contract labour, MSME, MAT; due dates: DIR-3 KYC, ADT-1,
-  MGT-8, PMT-06, GSTR-6, ITC-04, LUT, CSR-2, CRA-2/4, Forms 131, 145/146, 165, 67, POSH, labour
-  returns, PT/LWF; QRMP 22nd/24th states; the date new income-tax form numbers start)
-- For you or a CA: confirm the expected results for the five test company profiles (3c, 3d)
-- For you: a portal GSTR-1 JSON with invented values, to confirm the step 2 parser
-- For you: is one Tally company per GSTIN right for your clients?
+- For you or a CA: values the plan does not give (due dates: DIR-3 KYC, ADT-1, MGT-8, PMT-06,
+  GSTR-6, ITC-04, LUT, CSR-2, CRA-2/4, Forms 131, 145/146, 165, 67, POSH, labour returns, PT/LWF;
+  QRMP 22nd/24th states; the date new income-tax form numbers start)
+- For you or a CA: plan 1.4 covers only company forms for income tax and company law. LLPs,
+  partnerships and proprietorships need others (e.g. their ITR and LLP annual filings), which are
+  not in the plan, so none are shown for them [NEEDS CLARIFICATION]
+- For you or a CA: the choices for "tax regime" (now: normal, concessional, not sure)
+- For you or a CA: confirm the five profiles' expected results (3c forms; 3d calendars next)
+- For you: a portal GSTR-1 JSON with invented values; is one Tally company per GSTIN right?

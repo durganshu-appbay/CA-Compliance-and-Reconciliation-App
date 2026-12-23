@@ -53,6 +53,7 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Put("/", h.updateCompany)
 				r.Get("/onboarding", h.getOnboarding)
 				r.Patch("/onboarding", h.saveOnboarding)
+				r.Get("/forms", h.getForms)
 				r.Post("/tally-pull", h.tallyPull)
 				r.Post("/filed-returns", h.uploadFiled)
 				r.Post("/reconcile", h.reconcile)
