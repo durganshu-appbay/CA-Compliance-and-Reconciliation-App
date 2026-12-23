@@ -29,7 +29,9 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/web"
 )
 
@@ -174,9 +176,15 @@ func (p *program) Start(service.Service) error {
 	if err != nil {
 		return err
 	}
+	svc := server.Services{
+		Auth:      auth.NewService(pool, p.cfg.SessionTTL),
+		Companies: companies.NewService(pool),
+		Tally:     tally.NewService(pool, tally.NewClient(p.cfg.TallyURL)),
+		Recon:     recon.NewService(pool),
+	}
 	p.http = &http.Server{
 		Addr:              p.cfg.ListenAddr,
-		Handler:           server.New(p.cfg, auth.NewService(pool, p.cfg.SessionTTL), web.Dist()),
+		Handler:           server.New(p.cfg, svc, web.Dist()),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

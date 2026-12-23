@@ -27,6 +27,9 @@ func TestLoadDefaults(t *testing.T) {
 	if c.DatabaseURL != "postgres://server" || c.MigrateDatabaseURL != "postgres://owner" {
 		t.Errorf("database URLs: %q, %q", c.DatabaseURL, c.MigrateDatabaseURL)
 	}
+	if c.TallyURL != "http://localhost:9000" {
+		t.Errorf("TallyURL = %q", c.TallyURL)
+	}
 	if c.Mode != ModeOffline || c.ListenAddr != ":8080" || c.SessionTTL != 12*time.Hour || c.SecureCookies {
 		t.Errorf("unexpected defaults: %+v", c)
 	}

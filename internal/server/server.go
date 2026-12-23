@@ -13,13 +13,24 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 )
 
+// Services are what the handlers call.
+type Services struct {
+	Auth      *auth.Service
+	Companies *companies.Service
+	Tally     *tally.Service
+	Recon     *recon.Service
+}
+
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
-func New(cfg config.Config, authSvc *auth.Service, static fs.FS) http.Handler {
-	h := handlers{cfg: cfg, auth: authSvc}
+func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
+	h := handlers{cfg: cfg, Services: svc}
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 
@@ -29,8 +40,15 @@ func New(cfg config.Config, authSvc *auth.Service, static fs.FS) http.Handler {
 		r.Post("/login", h.login)
 		r.Post("/logout", h.logout)
 		r.Group(func(r chi.Router) {
-			r.Use(authSvc.RequireSession)
+			r.Use(svc.Auth.RequireSession)
 			r.Get("/me", h.me)
+			r.Get("/companies", h.listCompanies)
+			r.Route("/companies/{companyID}", func(r chi.Router) {
+				r.Post("/tally-pull", h.tallyPull)
+				r.Post("/filed-returns", h.uploadFiled)
+				r.Post("/reconcile", h.reconcile)
+				r.Get("/findings", h.findings)
+			})
 		})
 	})
 
@@ -39,8 +57,8 @@ func New(cfg config.Config, authSvc *auth.Service, static fs.FS) http.Handler {
 }
 
 type handlers struct {
-	cfg  config.Config
-	auth *auth.Service
+	cfg config.Config
+	Services
 }
 
 func (h handlers) login(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +74,7 @@ func (h handlers) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	token, u, err := h.auth.Login(r.Context(), body.Email, body.Password)
+	token, u, err := h.Auth.Login(r.Context(), body.Email, body.Password)
 	if errors.Is(err, auth.ErrInvalidCredentials) {
 		http.Error(w, "email or password is incorrect", http.StatusUnauthorized)
 		return
@@ -71,7 +89,7 @@ func (h handlers) login(w http.ResponseWriter, r *http.Request) {
 
 func (h handlers) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(auth.CookieName); err == nil {
-		if err := h.auth.Logout(r.Context(), c.Value); err != nil {
+		if err := h.Auth.Logout(r.Context(), c.Value); err != nil {
 			serverError(w, r, "logout", err)
 			return
 		}

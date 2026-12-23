@@ -23,10 +23,12 @@ type Config struct {
 	MigrateDatabaseURL string // the table owner, used only to run migrations
 	ListenAddr         string
 	SessionTTL         time.Duration
-	SecureCookies      bool // true in web mode, where HTTPS is terminated by the proxy
+	SecureCookies      bool   // true in web mode, where HTTPS is terminated by the proxy
+	TallyURL           string // TallyPrime's HTTP server, reached directly in offline mode
 }
 
-// Load reads CA_MODE, CA_DATABASE_URL, CA_MIGRATE_DATABASE_URL, CA_LISTEN_ADDR and CA_SESSION_TTL.
+// Load reads CA_MODE, CA_DATABASE_URL, CA_MIGRATE_DATABASE_URL, CA_LISTEN_ADDR, CA_SESSION_TTL
+// and CA_TALLY_URL.
 func Load() (Config, error) { return load(os.Getenv) }
 
 func load(getenv func(string) string) (Config, error) {
@@ -35,6 +37,7 @@ func load(getenv func(string) string) (Config, error) {
 		DatabaseURL:        getenv("CA_DATABASE_URL"),
 		MigrateDatabaseURL: getenv("CA_MIGRATE_DATABASE_URL"),
 		ListenAddr:         orDefault(getenv("CA_LISTEN_ADDR"), ":8080"),
+		TallyURL:           orDefault(getenv("CA_TALLY_URL"), "http://localhost:9000"),
 	}
 	if c.Mode != ModeOffline && c.Mode != ModeWeb {
 		return Config{}, fmt.Errorf("CA_MODE must be %q or %q", ModeOffline, ModeWeb)

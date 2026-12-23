@@ -10,10 +10,16 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database/dbtest"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally/tallytest"
 )
 
 const password = "a long test password"
@@ -25,11 +31,27 @@ var static = fstest.MapFS{
 
 func newServer(t *testing.T, cfg config.Config) http.Handler {
 	t.Helper()
-	svc := auth.NewService(dbtest.New(t), time.Hour)
+	h, _ := newServerWithPool(t, cfg)
+	return h
+}
+
+// newServerWithPool returns a server with one CA user (ca@example.test) whose Tally is a fake
+// replaying the invented company's April and May 2026.
+func newServerWithPool(t *testing.T, cfg config.Config) (http.Handler, *pgxpool.Pool) {
+	t.Helper()
+	pool := dbtest.New(t)
+	svc := auth.NewService(pool, time.Hour)
 	if _, err := svc.CreateUser(context.Background(), "Test Firm", "ca@example.test", "Test CA", auth.RoleCA, password); err != nil {
 		t.Fatal(err)
 	}
-	return server.New(cfg, svc, static)
+	fake := tallytest.New()
+	t.Cleanup(fake.Close)
+	return server.New(cfg, server.Services{
+		Auth:      svc,
+		Companies: companies.NewService(pool),
+		Tally:     tally.NewService(pool, tally.NewClient(fake.URL)),
+		Recon:     recon.NewService(pool),
+	}, static), pool
 }
 
 func do(h http.Handler, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
