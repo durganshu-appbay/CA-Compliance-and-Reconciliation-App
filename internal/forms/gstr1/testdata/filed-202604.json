@@ -1,0 +1,33 @@
+{
+  "gstin": "27AAACS1234Q1Z5",
+  "fp": "042026",
+  "b2b": [
+    {
+      "ctin": "29AABCK1234L1Z2",
+      "inv": [
+        {
+          "inum": "INV-2604-001", "idt": "03-04-2026", "val": 118000, "pos": "29", "rchrg": "N", "inv_typ": "R",
+          "itms": [{ "num": 1801, "itm_det": { "rt": 18, "txval": 100000, "iamt": 18000, "csamt": 0 } }]
+        }
+      ]
+    },
+    {
+      "ctin": "27AAFFP5678M1Z9",
+      "inv": [
+        {
+          "inum": "INV-2604-002", "idt": "10-04-2026", "val": 59000, "pos": "27", "rchrg": "N", "inv_typ": "R",
+          "itms": [{ "num": 1801, "itm_det": { "rt": 18, "txval": 50000, "camt": 4500, "samt": 4500, "csamt": 0 } }]
+        }
+      ]
+    }
+  ],
+  "b2cs": [
+    { "sply_ty": "INTRA", "pos": "27", "typ": "OE", "rt": 5, "txval": 10000, "camt": 250, "samt": 250, "csamt": 0 },
+    { "sply_ty": "INTER", "pos": "24", "typ": "OE", "rt": 18, "txval": 20000, "iamt": 3600, "csamt": 0 }
+  ],
+  "hsn": {
+    "data": [
+      { "num": 1, "hsn_sc": "8471", "uqc": "NOS", "qty": 10, "rt": 18, "txval": 170000, "iamt": 21600, "camt": 4500, "samt": 4500, "csamt": 0 }
+    ]
+  }
+}
