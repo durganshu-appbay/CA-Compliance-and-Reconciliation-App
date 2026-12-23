@@ -171,7 +171,7 @@ func (q *Queries) FirmUserIDs(ctx context.Context, firmID int64) ([]int64, error
 }
 
 const getCompanyDetails = `-- name: GetCompanyDetails :one
-SELECT id, firm_id, legal_name, pan, trainee_id, manager_id, created_at, trade_name, cin, incorporation_date, tan, registered_address, registered_state, email, phone, accounting_software, books_up_to, auditor_name, auditor_firm_reg_no, auditor_email, version FROM companies WHERE id = $1 AND firm_id = $2
+SELECT id, firm_id, legal_name, pan, trainee_id, manager_id, created_at, trade_name, cin, incorporation_date, tan, registered_address, registered_state, email, phone, accounting_software, books_up_to, auditor_name, auditor_firm_reg_no, auditor_email, version, onboarded_on FROM companies WHERE id = $1 AND firm_id = $2
 `
 
 type GetCompanyDetailsParams struct {
@@ -204,6 +204,7 @@ func (q *Queries) GetCompanyDetails(ctx context.Context, arg GetCompanyDetailsPa
 		&i.AuditorFirmRegNo,
 		&i.AuditorEmail,
 		&i.Version,
+		&i.OnboardedOn,
 	)
 	return i, err
 }

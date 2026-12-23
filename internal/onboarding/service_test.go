@@ -25,8 +25,13 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
+	return newFixtureOn(t, dbtest.New(t))
+}
+
+// newFixtureOn sets up the test firm, users and company on the given database pool.
+func newFixtureOn(t *testing.T, pool *pgxpool.Pool) fixture {
+	t.Helper()
 	ctx := context.Background()
-	pool := dbtest.New(t)
 	a := auth.NewService(pool, time.Hour)
 	u, err := a.CreateUser(ctx, "Test Firm", "trainee@example.test", "Test Trainee", auth.RoleTrainee, "a long test password")
 	if err != nil {
