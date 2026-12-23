@@ -3,7 +3,7 @@
 ## Current step
 
 Step 3 of 6 (Spec 1) is merged (PRs #4 to #8), with its UI refresh (PR #9), fixes (PR #10) and
-follow-ups before Save (PR #11). A read-only Details tab is on `ui/details-read-only`, not pushed.
+follow-ups before Save (PR #11) and a read-only Details tab (PR #12). Testing goes on.
 
 ## Done
 
@@ -21,7 +21,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 UI refresh (PR #9): theme as CSS variables, sidebar shell with URLs, every screen
 - 2026-12-23 UI fixes (PRs #10, #11): onboarding Save, follow-ups before Save, typed dates, ₹,
   errors clear on edit, placeholders, calendar sorting and filters, yellow "needs CA check"
-- 2026-12-23 Read-only Details (`ui/details-read-only`): Edit, then Save details or Cancel; a new
+- 2026-12-23 Read-only Details (PR #12): Edit, then Save details or Cancel; a new
   company opens in edit mode; Still needed switches to edit; asks before dropping unsaved changes
 
 ## In progress
@@ -33,10 +33,10 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** developer checks `ui/details-read-only`; then push, PR and merge
-2. The developer goes on testing Spec 1 with the CA checklist on the real server (port 8080)
-3. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
-4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
+1. **Exact next step:** the developer goes on testing Spec 1 with the CA checklist on the real
+   server (build `web`, `go run ./cmd/server`, http://localhost:8080)
+2. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
+3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
 ## Decisions
 
