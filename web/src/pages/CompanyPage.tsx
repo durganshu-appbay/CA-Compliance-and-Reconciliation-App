@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ChevronLeft } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ErrorState, LoadingRows } from '@/components/States'
 import { type Company, api } from '@/lib/api'
 import { type CompanyTab, Link, companyPath } from '@/lib/router'
 
@@ -111,7 +112,7 @@ export function CompanyPage({ companyId, tab }: { companyId: number; tab: Compan
 
 function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       {tab === 'details' && <CompanyDetailsForm companyId={company.id} />}
       {tab === 'questions' && <OnboardingForm companyId={company.id} />}
       {tab === 'forms' && <FormsList companyId={company.id} />}
@@ -140,20 +141,20 @@ function Gstr1Panel({ company }: { company: Company }) {
   })
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="grid gap-2">
+      <div className="flex flex-wrap items-end gap-4 rounded-lg border bg-card px-4 py-3">
+        <div className="grid gap-1.5">
           <Label htmlFor="month">Month</Label>
           <Input id="month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />
         </div>
-        <div className="grid gap-2">
+        <div className="grid gap-1.5">
           <Label htmlFor="gstin">GSTIN</Label>
           <select
             id="gstin"
             value={gstin}
             onChange={(e) => setGstin(e.target.value)}
-            className="h-9 rounded-md border bg-transparent px-3 text-sm"
+            className="h-9 rounded-md border border-input bg-card px-3 text-sm"
           >
             {company.gstins.map((g) => (
               <option key={g}>{g}</option>
@@ -165,7 +166,7 @@ function Gstr1Panel({ company }: { company: Company }) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">1. Pull from Tally</CardTitle>
+            <CardTitle className="text-sm font-semibold">1. Pull from Tally</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
             <p className="text-sm text-muted-foreground">TallyPrime must be open with this company loaded.</p>
@@ -179,7 +180,7 @@ function Gstr1Panel({ company }: { company: Company }) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">2. Upload filed GSTR-1</CardTitle>
+            <CardTitle className="text-sm font-semibold">2. Upload filed GSTR-1</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
             <Label htmlFor="filed" className="text-sm font-normal text-muted-foreground">
@@ -200,7 +201,7 @@ function Gstr1Panel({ company }: { company: Company }) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">3. Reconcile</CardTitle>
+            <CardTitle className="text-sm font-semibold">3. Reconcile</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
             <p className="text-sm text-muted-foreground">Compares the books with the filed GSTR-1 for the month.</p>
@@ -213,11 +214,11 @@ function Gstr1Panel({ company }: { company: Company }) {
       </div>
 
       <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Findings</h2>
-        {findings.isPending && <p className="text-muted-foreground">Loading…</p>}
-        {findings.isError && <p className="text-destructive">Could not load the findings.</p>}
+        <h2 className="text-[15px] font-semibold">Findings</h2>
+        {findings.isPending && <LoadingRows label="Loading the findings" />}
+        {findings.isError && <ErrorState message="Could not load the findings." onRetry={() => findings.refetch()} />}
         {findings.isSuccess && !findings.data && (
-          <p className="text-muted-foreground">No reconciliation has been run for this company yet.</p>
+          <p className="rounded-lg border bg-card px-4 py-8 text-center text-muted-foreground">No reconciliation has been run for this company yet.</p>
         )}
         {findings.data && <FindingsTable run={findings.data} />}
       </section>

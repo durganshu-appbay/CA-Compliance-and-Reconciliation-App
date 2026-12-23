@@ -2,10 +2,8 @@
 
 ## Current step
 
-Step 3 of 6 (Spec 1, company onboarding and form decision) is done: 3a to 3e are merged
-(PRs #4 to #8; `main` at a112025, CI green on Linux and Windows, no open PRs). Before step 4 the
-developer wants a round of unit testing. Step 2's real-Tally pull and the CA checks are still
-open (see In progress).
+Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8). A UI refresh of the Spec 1 screens is
+finished on branch `ui/refresh`, not yet pushed. Then the developer's unit-testing round.
 
 ## Done
 
@@ -25,8 +23,10 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 3e required documents (PR #8): 38 documents of 1.6 as data with conditions over the
   answers; "only if not in Tally" left out for Tally users; five profiles get exactly their lists
 - Spec 1 "done when" (1.8): the five profiles produce their form list, calendar, backlog and
-  document list (Go tests), and September onboarding shows April to August as backlog. The
-  expected results were worked out from the rules and still need a CA's confirmation
+  document list (Go tests); September onboarding shows April to August as backlog (needs CA check)
+- 2026-12-23 UI refresh (`ui/refresh`): theme as CSS variables (lint rejects hard-coded colours),
+  local Inter font, sidebar shell with a URL per company and tab, all Spec 1 screens, sign-in and
+  GSTR-1 restyled; skeletons, empty and error states; checked at 1366x768 and 820px
 
 ## In progress
 
@@ -36,11 +36,11 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** the developer's round of unit testing of Spec 1. Waiting for them to say
-   how: working through the screens (`go run ./tools/e2eserver`, sign in as `ca@e2e.test`), or a
-   per-rule list of the Go test cases (`internal/onboarding/*_test.go`) for a CA to check
-2. A CA confirms the rules, due dates, document list and the five profiles' expected results
-3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
+1. **Exact next step:** developer approves `ui/refresh`; then push, PR, merge when CI is green
+2. The developer's unit testing of Spec 1 through the screens (`go run ./tools/e2eserver`,
+   sign in as `ca@e2e.test`), using the printable CA checklist
+3. A CA confirms the rules, due dates, document list and the five profiles' expected results
+4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
 ## Decisions
 
@@ -63,6 +63,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   onboarding month, not filed; AOC-4/MGT-7 use the last AGM only if held after the year ended
 - 3e: "large companies (extra)" has no size test in the plan, so each extra document is tied to
   the fact that calls for it (several GSTINs, e-invoicing, several states, ERP software, etc.)
+- UI U1–U6: own History-API router; local Inter; shadcn dialog, sheet, skeleton, menu, badge,
+  separator; tiles replace the calendar sentence; UI maps "Still needed" labels; native dates
 
 ## Open questions
 
@@ -72,4 +74,6 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - For you or a CA: plan 1.4 covers only company income-tax and company-law forms; LLPs,
   partnerships and proprietorships need others, not in the plan [NEEDS CLARIFICATION]
 - For you or a CA: the choices for "tax regime" (now: normal, concessional, not sure)
+- For you: data the UI could use, not built: overdue and missing counts and team on the
+  companies list; a field path for each "Still needed" item (the UI maps labels for now)
 - For you: a portal GSTR-1 JSON with invented values; is one Tally company per GSTIN right?

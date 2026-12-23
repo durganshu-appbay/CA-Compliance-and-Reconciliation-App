@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { CircleCheck, Square } from 'lucide-react'
 import { type FieldPath, type UseFormReturn, get, useFieldArray, useForm } from 'react-hook-form'
+import { ErrorState, LoadingRows } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -46,7 +48,7 @@ function Select({ form, name, label, children, asNumber }: {
       <Label htmlFor={name}>{label}</Label>
       <select
         id={name}
-        className="h-9 rounded-md border bg-transparent px-3 text-sm"
+        className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm"
         {...form.register(name, asNumber ? { setValueAs: (v: string | number | null) => (v === '' || v === null ? null : Number(v)) } : {})}
       >
         {children}
@@ -56,19 +58,22 @@ function Select({ form, name, label, children, asNumber }: {
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  // tabIndex -1: the Still needed checklist can move focus to a section.
   return (
-    <fieldset className="grid gap-3 rounded-md border p-4">
-      <legend className="px-1 text-sm font-semibold">{title}</legend>
-      {children}
-    </fieldset>
+    <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className="scroll-mt-40 rounded-lg border bg-card">
+      <h2 id={`${id}-title`} className="border-b px-4 py-2.5 text-sm font-semibold">
+        {title}
+      </h2>
+      <div className="grid gap-3 p-4">{children}</div>
+    </section>
   )
 }
 
 export function CompanyDetailsForm({ companyId }: { companyId: number }) {
   const details = useQuery({ queryKey: ['company', companyId], queryFn: () => api.companyDetails(companyId) })
-  if (details.isPending) return <p className="text-muted-foreground">Loading…</p>
-  if (details.isError) return <p className="text-destructive">Could not load the company's details.</p>
+  if (details.isPending) return <LoadingRows label="Loading the company's details" rows={8} />
+  if (details.isError) return <ErrorState message="Could not load the company's details." onRetry={() => details.refetch()} />
   // key: a fresh form whenever a new version is loaded
   return <DetailsForm key={details.data.version} details={details.data} />
 }
@@ -130,17 +135,31 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
   return (
     <form className="grid gap-4" onSubmit={form.handleSubmit((d) => save.mutate(d))} noValidate>
       {details.missing.length > 0 ? (
-        <div className="rounded-md border border-backlog-line bg-backlog-soft p-3 text-sm" data-testid="missing-details">
-          <p className="font-medium">Still needed ({details.missing.length})</p>
-          <p className="mt-1 text-muted-foreground">{details.missing.join(' · ')}</p>
-        </div>
+        <section className="rounded-lg border border-backlog-line bg-backlog-soft px-4 py-3" data-testid="missing-details">
+          <h2 className="font-semibold">Still needed ({details.missing.length})</h2>
+          <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+            {details.missing.map((m) => (
+              <li key={m}>
+                <button
+                  type="button"
+                  onClick={() => jumpTo(targetFor(m, details.gstins))}
+                  className="flex items-center gap-2 text-left text-[13px] hover:underline"
+                >
+                  <Square className="size-3.5 flex-none text-backlog" aria-hidden="true" />
+                  {m}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : (
-        <p className="text-sm text-muted-foreground" data-testid="missing-details">
+        <p className="flex items-center gap-2 rounded-lg border bg-card px-4 py-3 text-filed" data-testid="missing-details">
+          <CircleCheck className="size-4" aria-hidden="true" />
           All required details are filled in.
         </p>
       )}
 
-      <Section title="Company">
+      <Section id="section-company" title="Company">
         <div className="grid gap-3 md:grid-cols-3">
           <Field form={form} name="legalName" label="Legal name" />
           <Field form={form} name="tradeName" label="Trade name" />
@@ -160,7 +179,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         </div>
       </Section>
 
-      <Section title="GST registrations">
+      <Section id="section-gstins" title="GST registrations">
         {gstins.fields.map((f, i) => (
           <div key={f.id} className="grid gap-3 md:grid-cols-3">
             <Field form={form} name={`gstins.${i}.gstin`} label="GSTIN" />
@@ -189,7 +208,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         )}
       </Section>
 
-      <Section title="Other registrations">
+      <Section id="section-registrations" title="Other registrations">
         {registrations.fields.map((f, i) => (
           <div key={f.id} className="grid items-end gap-3 md:grid-cols-4">
             <Select form={form} name={`registrations.${i}.kind`} label="Registration">
@@ -216,7 +235,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         </Button>
       </Section>
 
-      <Section title="Directors">
+      <Section id="section-directors" title="Directors">
         {directors.fields.map((f, i) => (
           <div key={f.id} className="grid items-end gap-3 md:grid-cols-7">
             <Field form={form} name={`directors.${i}.name`} label="Name" />
@@ -236,7 +255,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         </Button>
       </Section>
 
-      <Section title="Authorised signatories and DSC holders">
+      <Section id="section-signatories" title="Authorised signatories and DSC holders">
         {signatories.fields.map((f, i) => (
           <div key={f.id} className="grid items-end gap-3 md:grid-cols-5">
             <Field form={form} name={`signatories.${i}.name`} label="Name" />
@@ -258,7 +277,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         </Button>
       </Section>
 
-      <Section title="Auditor, books and team">
+      <Section id="section-auditor" title="Auditor, books and team">
         <div className="grid gap-3 md:grid-cols-3">
           <Field form={form} name="auditorName" label="Statutory auditor" />
           <Field form={form} name="auditorFirmRegNo" label="Auditor's firm registration number" />
@@ -280,16 +299,63 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         </div>
       </Section>
 
-      <div className="flex items-center gap-3">
+      {/* The save bar stays at the bottom of the screen while scrolling the sections. */}
+      <div className="sticky bottom-0 z-10 -mx-6 flex items-center gap-3 border-t bg-card px-6 py-3">
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? 'Saving…' : 'Save details'}
         </Button>
-        {saveError && (
+        {saveError ? (
           <p role="alert" className="text-sm text-destructive">
             {saveError}
           </p>
+        ) : (
+          <span className="text-[13px] text-muted-foreground">{form.formState.isDirty ? 'Unsaved changes' : ''}</span>
         )}
       </div>
     </form>
   )
+}
+
+// targetFor turns a "Still needed" label into the id of the field (or section) it is about.
+// The server sends labels, not field names, so they are matched here (see U5).
+function targetFor(label: string, gstins: CompanyDetails['gstins']): string {
+  const fixed: Record<string, string> = {
+    'Trade name': 'tradeName',
+    CIN: 'cin',
+    LLPIN: 'cin',
+    'Date of incorporation': 'incorporationDate',
+    'Registered office address': 'registeredAddress',
+    'Registered office state': 'registeredState',
+    Email: 'email',
+    Phone: 'phone',
+    'At least one director': 'section-directors',
+    'An authorised signatory': 'section-signatories',
+    'A DSC holder with expiry date': 'section-signatories',
+    'Statutory auditor': 'auditorName',
+    'Accounting software': 'accountingSoftware',
+    'Books maintained up to': 'booksUpTo',
+    'Assigned trainee': 'traineeId',
+    'Assigned manager': 'managerId',
+    'PF code': 'section-registrations',
+    'ESIC code': 'section-registrations',
+  }
+  if (fixed[label]) return fixed[label]
+  if (label.startsWith('TAN')) return 'tan'
+  if (label.startsWith('At least one GSTIN')) return 'section-gstins'
+  if (label.startsWith('PT or LWF registration')) return 'section-registrations'
+  const director = /^Director (\d+): (DIN|PAN|designation|email|mobile)$/.exec(label)
+  if (director) return `directors.${Number(director[1]) - 1}.${director[2].toLowerCase()}`
+  const gstin = /^GSTIN (\S+): (registration type|filing frequency)$/.exec(label)
+  if (gstin) {
+    const i = gstins.findIndex((g) => g.gstin === gstin[1])
+    if (i >= 0) return `gstins.${i}.${gstin[2] === 'registration type' ? 'registrationType' : 'filingFrequency'}`
+  }
+  return 'section-company'
+}
+
+function jumpTo(id: string) {
+  const el = document.getElementById(id)
+  if (!el) return
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  el.focus({ preventScroll: true })
 }

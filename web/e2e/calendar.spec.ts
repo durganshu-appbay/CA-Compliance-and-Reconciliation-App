@@ -1,16 +1,15 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from './helpers'
+import { addCompany, openSection, signIn } from './helpers'
 
 // Invented company; see tools/e2eserver. Dates depend on the day the test runs, so this checks
 // the flow, not specific dates (the Go tests check those).
 test('the calendar lists returns due and records a filing', async ({ page }) => {
   await signIn(page)
-  await page.getByLabel('Legal name').fill('Test Calendar LLP')
-  await page.getByLabel('PAN').fill('AAAFC3333C')
-  await page.getByRole('button', { name: 'Add company' }).click()
+  await addCompany(page, 'Test Calendar LLP', 'AAAFC3333C')
 
   await page.getByRole('tab', { name: 'Onboarding questions' }).click()
   await page.getByLabel('What type of entity is it?').selectOption({ label: 'LLP' })
+  await openSection(page, 'E')
   await page.locator('#q-payment_types').getByLabel('Salary').check()
   await expect(page.getByTestId('answered-count')).toContainText('2 of')
 
