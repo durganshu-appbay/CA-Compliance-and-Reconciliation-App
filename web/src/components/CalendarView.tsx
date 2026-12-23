@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, ShieldQuestion, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, ShieldQuestion, TriangleAlert } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
+import { DateInput, dateFormatError, isDate } from '@/components/DateInput'
 import { CaCheckBadge, StatusBadge, statusStyle } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -43,9 +45,12 @@ export function CalendarView({ companyId }: { companyId: number }) {
 
 function Calendar({ companyId, v }: { companyId: number; v: View }) {
   const [show, setShow] = useState<'open' | 'all'>('open')
-  const [status, setStatus] = useState<Status | null>(null)
+  const [picked, setPicked] = useState<Status[]>([]) // statuses shown; none = all
   const [form, setForm] = useState('')
   const [gstin, setGstin] = useState('')
+  const [from, setFrom] = useState('') // due-date range, "YYYY-MM-DD"
+  const [to, setTo] = useState('')
+  const [sort, setSort] = useState<Sort>({ col: 'due', dir: 'asc' })
   const [backlogOpen, setBacklogOpen] = useState(false)
   const [undecidedOpen, setUndecidedOpen] = useState(false)
   const [recording, setRecording] = useState<CalendarEntry | null>(null)
@@ -56,31 +61,78 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
   const forms = useMemo(() => [...new Set(v.entries.map((e) => e.form))].sort(), [v.entries])
   const gstins = useMemo(() => [...new Set(v.entries.map((e) => e.scope).filter(Boolean))].sort(), [v.entries])
 
-  // A tile filters the table to its status; Backlog also opens the folded backlog row.
-  const pickTile = (s: Status) => {
-    const next = status === s ? null : s
-    setStatus(next)
-    if (next === 'filed') setShow('all')
-    if (next === 'backlog') setBacklogOpen(true)
+  // A tile shows only its status (clicking it again shows all); Backlog also opens the folded
+  // backlog row. The status picker can choose several; the tiles follow it.
+  const pickStatuses = (next: Status[]) => {
+    setPicked(next)
+    if (next.includes('filed')) setShow('all')
+    if (next.includes('backlog')) setBacklogOpen(true)
   }
+  const pickTile = (s: Status) => pickStatuses(picked.length === 1 && picked[0] === s ? [] : [s])
 
-  const rows = v.entries.filter(
-    (e) =>
-      (status ? e.status === status : show === 'all' || e.status !== 'filed') &&
-      (!form || e.form === form) &&
-      (!gstin || e.scope === gstin),
-  )
-  const backlog = rows.filter((e) => e.status === 'backlog')
+  const fromOk = from !== '' && isDate(from)
+  const toOk = to !== '' && isDate(to)
+  const rows = v.entries
+    .filter(
+      (e) =>
+        (picked.length > 0 ? picked.includes(e.status) : show === 'all' || e.status !== 'filed') &&
+        (!form || e.form === form) &&
+        (!gstin || e.scope === gstin) &&
+        (!fromOk || e.dueDate >= from) &&
+        (!toOk || e.dueDate <= to),
+    )
+    .sort(compareBy(sort))
+  // Sorted by due date, rows stay grouped by month with the backlog folded; any other sort is one list.
+  const grouped = sort.col === 'due'
+  const backlog = grouped ? rows.filter((e) => e.status === 'backlog') : []
   const months = new Map<string, CalendarEntry[]>()
-  for (const e of rows.filter((r) => r.status !== 'backlog')) {
+  for (const e of grouped ? rows.filter((r) => r.status !== 'backlog') : []) {
     const k = monthKey(e.dueDate)
     months.set(k, [...(months.get(k) ?? []), e])
   }
+  const byDue = [...backlog].sort(compareBy({ col: 'due', dir: 'asc' }))
   const backlogRange =
-    backlog.length > 0
-      ? `${monthName(monthKey(backlog[0].dueDate))} to ${monthLabel(monthKey(backlog[backlog.length - 1].dueDate))}`
-      : ''
-  const filtered = status !== null || form !== '' || gstin !== ''
+    byDue.length > 0 ? `${monthName(monthKey(byDue[0].dueDate))} to ${monthLabel(monthKey(byDue[byDue.length - 1].dueDate))}` : ''
+  const filtered = picked.length > 0 || form !== '' || gstin !== '' || from !== '' || to !== ''
+  const clearFilters = () => {
+    setPicked([])
+    setForm('')
+    setGstin('')
+    setFrom('')
+    setTo('')
+  }
+  const backlogRow = backlog.length > 0 && (
+    <>
+      <GroupRow
+        open={backlogOpen}
+        onToggle={() => setBacklogOpen(!backlogOpen)}
+        title={`Backlog, ${backlogRange}`}
+        note={`${backlog.length} returns due before onboarding`}
+      />
+      {backlogOpen && backlog.map((e) => <Row key={rowKey(e)} e={e} asOf={v.asOf} onRecord={setRecording} />)}
+    </>
+  )
+  const header = (col: SortCol, label: string, className = '') => (
+    <th
+      className={`px-3 py-2 font-medium ${className}`}
+      aria-sort={sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      <button
+        type="button"
+        className="-mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-foreground"
+        onClick={() => setSort(sort.col === col ? { col, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { col, dir: 'asc' })}
+      >
+        {label}
+        {sort.col !== col ? (
+          <ArrowUpDown className="size-3 opacity-50" aria-hidden="true" />
+        ) : sort.dir === 'asc' ? (
+          <ArrowUp className="size-3" aria-hidden="true" />
+        ) : (
+          <ArrowDown className="size-3" aria-hidden="true" />
+        )}
+      </button>
+    </th>
+  )
 
   const tileNote: Record<Status, string> = {
     overdue: `since ${dayMonth(`${onboardMonth}-01`)}`,
@@ -98,11 +150,11 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
             <button
               key={s}
               type="button"
-              aria-pressed={status === s}
+              aria-pressed={picked.includes(s)}
               onClick={() => pickTile(s)}
               data-testid={`tile-${s}`}
               className={`flex items-center gap-3 rounded-lg border bg-card px-3.5 py-2.5 text-left hover:border-input ${
-                status === s ? 'border-primary ring-1 ring-primary' : ''
+                picked.includes(s) ? 'border-primary ring-1 ring-primary' : ''
               }`}
             >
               <span className={`grid size-8 flex-none place-items-center rounded-md ${st.tile}`}>
@@ -123,8 +175,8 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
           <div className="flex items-center gap-2.5">
             <TriangleAlert className="size-4 flex-none text-backlog" aria-hidden="true" />
             <span>
-              <b className="font-semibold">Due dates not known yet</b> for {v.undecided.length} forms, including{' '}
-              {joinNames(v.undecided.slice(0, 3).map((u) => u.form))}
+              <b className="font-semibold">Due dates not known yet</b> for {v.undecided.length}{' '}
+              {v.undecided.length === 1 ? 'form' : 'forms'}.
             </span>
             <button
               type="button"
@@ -160,19 +212,39 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
             <button
               key={k}
               type="button"
-              aria-pressed={show === k && status === null}
+              aria-pressed={show === k && picked.length === 0}
               onClick={() => {
                 setShow(k)
-                setStatus(null)
+                setPicked([])
               }}
-              className={`px-3 py-1.5 text-[13px] ${show === k && status === null ? 'bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground'}`}
+              className={`px-3 py-1.5 text-[13px] ${show === k && picked.length === 0 ? 'bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground'}`}
             >
               {k === 'open' ? 'Not yet filed' : 'All'}
             </button>
           ))}
         </div>
+        <StatusPicker value={picked} onChange={pickStatuses} />
         <Picker label="All forms" value={form} options={forms} onChange={setForm} />
         {gstins.length > 0 && <Picker label="All GSTINs" value={gstin} options={gstins} onChange={setGstin} />}
+        <div className="flex items-center gap-1.5 text-[13px]">
+          <label htmlFor="due-from" className="text-muted-foreground">
+            Due from
+          </label>
+          <div className="w-[11.5rem]">
+            <DateInput id="due-from" label="the first due date" value={from} onChange={setFrom} invalid={from !== '' && !fromOk} />
+          </div>
+          <label htmlFor="due-to" className="text-muted-foreground">
+            to
+          </label>
+          <div className="w-[11.5rem]">
+            <DateInput id="due-to" label="the last due date" value={to} onChange={setTo} invalid={to !== '' && !toOk} />
+          </div>
+        </div>
+        {filtered && (
+          <button type="button" className="text-[13px] font-medium text-primary underline" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
         <span className="ml-auto text-[13px] text-muted-foreground">
           {v.financialYear}, as of {formatDate(v.asOf)}
         </span>
@@ -182,11 +254,11 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
         <table className="w-full border-collapse tabular-nums">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="px-3 py-2 font-medium">Due</th>
-              <th className="px-3 py-2 font-medium">Form</th>
+              {header('due', 'Due')}
+              {header('form', 'Form')}
               <th className="px-3 py-2 font-medium max-xl:hidden">GSTIN</th>
-              <th className="px-3 py-2 font-medium">Period</th>
-              <th className="px-3 py-2 font-medium">Status</th>
+              {header('period', 'Period')}
+              {header('status', 'Status')}
               <th className="px-3 py-2 font-medium max-xl:hidden">Rule</th>
               <th className="px-3 py-2 text-right font-medium">Filing</th>
             </tr>
@@ -201,11 +273,7 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
                       <button
                         type="button"
                         className="font-medium text-primary underline"
-                        onClick={() => {
-                          setStatus(null)
-                          setForm('')
-                          setGstin('')
-                        }}
+                        onClick={clearFilters}
                       >
                         Clear filters
                       </button>
@@ -218,15 +286,7 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
                 </td>
               </tr>
             )}
-            {backlog.length > 0 && (
-              <GroupRow
-                open={backlogOpen}
-                onToggle={() => setBacklogOpen(!backlogOpen)}
-                title={`Backlog, ${backlogRange}`}
-                note={`${backlog.length} returns due before onboarding`}
-              />
-            )}
-            {backlogOpen && backlog.map((e) => <Row key={rowKey(e)} e={e} asOf={v.asOf} onRecord={setRecording} />)}
+            {sort.dir === 'asc' && backlogRow}
             {[...months].map(([k, es]) => (
               <Fragment key={k}>
                 <GroupRow open title={monthLabel(k)} note={`${es.length} ${es.length === 1 ? 'return' : 'returns'}`} />
@@ -235,6 +295,8 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
                 ))}
               </Fragment>
             ))}
+            {sort.dir === 'desc' && backlogRow}
+            {!grouped && rows.map((e) => <Row key={rowKey(e)} e={e} asOf={v.asOf} onRecord={setRecording} />)}
           </tbody>
         </table>
       </div>
@@ -246,8 +308,44 @@ function Calendar({ companyId, v }: { companyId: number; v: View }) {
 
 const rowKey = (e: CalendarEntry) => e.formCode + e.scope + e.periodStart
 
-function joinNames(names: string[]): string {
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+type SortCol = 'due' | 'form' | 'period' | 'status'
+type Sort = { col: SortCol; dir: 'asc' | 'desc' }
+
+// compareBy orders rows by one column, then by due date and form, so the order is always the same.
+function compareBy({ col, dir }: Sort) {
+  const key = (e: CalendarEntry): string =>
+    col === 'form' ? e.form : col === 'period' ? e.periodStart : col === 'status' ? String(statuses.indexOf(e.status)) : e.dueDate
+  return (a: CalendarEntry, b: CalendarEntry) => {
+    const c = key(a).localeCompare(key(b)) || a.dueDate.localeCompare(b.dueDate) || a.form.localeCompare(b.form)
+    return dir === 'asc' ? c : -c
+  }
+}
+
+// StatusPicker chooses one or more statuses to show; the tiles above follow it.
+function StatusPicker({ value, onChange }: { value: Status[]; onChange: (v: Status[]) => void }) {
+  const label = value.length === 0 ? 'All statuses' : statuses.filter((s) => value.includes(s)).map((s) => statusStyle[s].label).join(', ')
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={`Status: ${label}`} className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-[13px]">
+          {label}
+          <ChevronDown className="size-3.5" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {statuses.map((s) => (
+          <DropdownMenuCheckboxItem
+            key={s}
+            checked={value.includes(s)}
+            onSelect={(e) => e.preventDefault()}
+            onCheckedChange={(on) => onChange(on ? statuses.filter((x) => x === s || value.includes(x)) : value.filter((x) => x !== s))}
+          >
+            {statusStyle[s].label}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 // FormName shows "Form 140 (old 26Q)" with the old number muted.
@@ -302,7 +400,7 @@ function Row({ e, asOf, onRecord }: { e: CalendarEntry; asOf: string; onRecord: 
         <FormName form={e.form} />
         {/* Narrow screens: the rule badge becomes an icon here, freeing room for Filing. */}
         {e.needsCaCheck && (
-          <span className="ml-1.5 inline-flex align-[-2px] text-muted-foreground xl:hidden" title="needs CA check">
+          <span className="ml-1.5 inline-flex align-[-2px] text-caution xl:hidden" title="needs CA check">
             <ShieldQuestion className="size-[13px]" aria-label="needs CA check" />
           </span>
         )}
@@ -375,7 +473,9 @@ function FilingForm({ companyId, entry, today, onDone }: { companyId: number; en
       onDone()
     },
   })
+  const [dateError, setDateError] = useState('')
   const errors = record.error instanceof FieldErrors ? record.error.errors : {}
+  const filedOnError = dateError || errors.filedOn
   const other = record.error && !(record.error instanceof FieldErrors) ? 'Could not save. Check the connection and try again.' : null
   const general = Object.entries(errors).filter(([k]) => k !== 'ackNo' && k !== 'filedOn').map(([, m]) => m)
 
@@ -384,6 +484,10 @@ function FilingForm({ companyId, entry, today, onDone }: { companyId: number; en
       className="flex h-full flex-col"
       onSubmit={(ev) => {
         ev.preventDefault()
+        if (filedOn === '' || !isDate(filedOn)) {
+          setDateError(dateFormatError)
+          return
+        }
         record.mutate()
       }}
     >
@@ -415,8 +519,12 @@ function FilingForm({ companyId, entry, today, onDone }: { companyId: number; en
         </div>
         <div className="mt-4 grid gap-1.5">
           <Label htmlFor="filed-on">Filed on</Label>
-          <Input id="filed-on" type="date" max={today} value={filedOn} onChange={(ev) => setFiledOn(ev.target.value)} aria-invalid={!!errors.filedOn} />
-          {errors.filedOn && <p className="text-xs text-destructive">{errors.filedOn}</p>}
+          <DateInput id="filed-on" label="the filing date" max={today} value={filedOn} invalid={!!filedOnError}
+            onChange={(v) => {
+              setDateError('')
+              setFiledOn(v)
+            }} />
+          {filedOnError && <p className="text-xs text-destructive">{filedOnError}</p>}
         </div>
         {[...general, ...(other ? [other] : [])].map((m) => (
           <p key={m} role="alert" className="mt-3 text-[13px] text-destructive">

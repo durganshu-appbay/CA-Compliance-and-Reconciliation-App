@@ -29,3 +29,10 @@ export async function openSection(page: Page, letter: string) {
 export async function answerYesNo(page: Page, question: string, answer: 'Yes' | 'No') {
   await page.getByRole('group', { name: question }).getByRole('button', { name: answer }).click()
 }
+
+// saveAnswers clicks Save on the onboarding questions and waits for the answers to be saved.
+export async function saveAnswers(page: Page) {
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('unsaved answer')).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible()
+}

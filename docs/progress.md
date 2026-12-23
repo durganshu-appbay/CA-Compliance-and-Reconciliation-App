@@ -3,7 +3,7 @@
 ## Current step
 
 Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), and so is the UI refresh of its screens
-(PR #9; `main` at 3999174, CI green, no open PRs). Next is the developer's unit-testing round.
+(PR #9). Fixes from the developer's first look (14 items) are in PR #10; the CA checklist matches them.
 
 ## Done
 
@@ -14,33 +14,29 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
 - 2026-12-23 3a company details (PR #4): plan 1.2 fields, field checks, missing list, audited
 - 2026-12-23 3b questions (PR #5): sections A to H as JSON, server-side conditions, saved, audited
-- 2026-12-23 3c which forms apply (PR #6): 45 forms, 7 thresholds, 34 rules (1.4) each with a
-  passing and failing test; five 1.8 profiles get exactly their forms; "cannot decide" with reasons
+- 2026-12-23 3c forms (PR #6): 45 forms, 7 thresholds, 34 rules, each with a pass and fail test
 - 2026-12-23 3d calendar (PR #7): 47 due-date rules (23 with the plan's dates), extensions,
   filings with acknowledgement numbers, per company and GSTIN, backlog before onboarding month
-- 2026-12-23 3e required documents (PR #8): 38 documents of 1.6 as data with conditions over the
-  answers; "only if not in Tally" left out for Tally users; five profiles get exactly their lists
-- Spec 1 "done when" (1.8): the five profiles produce their form list, calendar, backlog and
-  document list (Go tests); September onboarding shows April to August as backlog (needs CA check)
-- 2026-12-23 UI refresh (PR #9): theme as CSS variables (lint rejects hard-coded colours),
-  local Inter font, sidebar shell with a URL per company and tab, all Spec 1 screens, sign-in and
-  GSTR-1 restyled; skeletons, empty and error states; checked at 1366x768 and 820px
+- 2026-12-23 3e documents (PR #8): 38 documents of 1.6 as data, with conditions over the answers
+- Spec 1 "done when" (1.8): five profiles give their forms, calendar, backlog, documents (Go tests)
+- 2026-12-23 UI refresh (PR #9): theme as CSS variables, local Inter, sidebar shell with a URL per
+  company and tab, every screen restyled with loading, empty and error states
+- 2026-12-23 UI fixes (PR #10): onboarding Save button and saved/unsaved progress bar, typed
+  DD-MM-YYYY dates with a picker, ₹ and grouping on amounts, errors clear on edit, placeholders,
+  "Select…", calendar sorting, status and due-date filters, yellow "needs CA check"
 
 ## In progress
 
 - From step 2: Tally XML is hand-written (needs one real TallyPrime pull); GSTR-1 mapping, match
   rules and GST state codes need a CA check; Windows service install not tried
 - Every rule, threshold, due date and document condition is "needs CA check"
-- The printable CA test checklist (Claude Doc) was written before the UI refresh; some steps
-  describe the old screens (Yes/No dropdowns, calendar summary sentence, inline add form)
 
 ## Next steps
 
-1. **Exact next step:** the developer's unit testing of Spec 1 through the screens
-   (`go run ./tools/e2eserver`, open http://localhost:8091, sign in as `ca@e2e.test`), after the
-   CA checklist is brought up to date with the new screens
-2. A CA confirms the rules, due dates, document list and the five profiles' expected results
-3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
+1. **Exact next step:** merge PR #10 once CI is green and the developer approves
+2. The developer's unit testing of Spec 1 (`go run ./tools/e2eserver`, http://localhost:8091)
+3. A CA confirms the rules, due dates, document list and the five profiles' expected results
+4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
 ## Decisions
 
@@ -64,7 +60,10 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 3e: "large companies (extra)" has no size test in the plan, so each extra document is tied to
   the fact that calls for it (several GSTINs, e-invoicing, several states, ERP software, etc.)
 - UI U1–U6: own History-API router; local Inter; shadcn dialog, sheet, skeleton, menu, badge,
-  separator; tiles replace the calendar sentence; UI maps "Still needed" labels; native dates
+  separator; tiles replace the calendar sentence; UI maps "Still needed" labels
+- UI fixes: onboarding answers wait for Save (Next saves first), so follow-up questions show
+  after saving (replaces 3b's save on change); dates typed DD-MM-YYYY (replaces U6); calendar
+  sort by Due keeps month groups, other columns give one list
 
 ## Open questions
 

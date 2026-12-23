@@ -38,6 +38,9 @@
     --color-backlog: var(--backlog);
     --color-backlog-soft: var(--backlog-soft);
     --color-backlog-line: var(--backlog-line);
+    --color-caution: var(--caution);
+    --color-caution-soft: var(--caution-soft);
+    --color-caution-line: var(--caution-line);
     --color-upcoming: var(--upcoming);
     --color-upcoming-soft: var(--upcoming-soft);
     --color-filed: var(--filed);
@@ -71,6 +74,9 @@
     --backlog: #8a5200;
     --backlog-soft: #fdf1dc;
     --backlog-line: #ecd6ab;
+    --caution: #6b5400;
+    --caution-soft: #fff7d1;
+    --caution-line: #ecd98a;
     --upcoming: #1f5a96;
     --upcoming-soft: #e8f0f9;
     --filed: #23693f;
