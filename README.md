@@ -2,7 +2,7 @@
 
 An app for Chartered Accountant (CA) firms in India. It decides which compliance forms a company must file, prepares them from Tally data, reconciles the books against what was filed, and gives the CA one place to review and approve the results.
 
-> **Status:** planning. No production code yet. The full plan is in [`docs/plan.md`](docs/plan.md).
+> **Status:** step 1, the shared foundation, is being built: Go server, PostgreSQL schema, login and roles, audit log and the React shell. The full plan is in [`docs/plan.md`](docs/plan.md); development commands are in [`CLAUDE.md`](CLAUDE.md).
 
 ## How it works
 

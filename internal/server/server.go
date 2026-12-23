@@ -1,0 +1,128 @@
+// Package server wires the HTTP routes: the JSON API under /api and the React app for everything else.
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"mime"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
+)
+
+// New returns the server's HTTP handler. static holds the built React app (index.html at its root).
+func New(cfg config.Config, authSvc *auth.Service, static fs.FS) http.Handler {
+	h := handlers{cfg: cfg, auth: authSvc}
+	r := chi.NewRouter()
+	r.Use(middleware.Recoverer)
+
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
+
+	r.Route("/api", func(r chi.Router) {
+		r.Post("/login", h.login)
+		r.Post("/logout", h.logout)
+		r.Group(func(r chi.Router) {
+			r.Use(authSvc.RequireSession)
+			r.Get("/me", h.me)
+		})
+	})
+
+	r.NotFound(spa(static))
+	return r
+}
+
+type handlers struct {
+	cfg  config.Config
+	auth *auth.Service
+}
+
+func (h handlers) login(w http.ResponseWriter, r *http.Request) {
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+		http.Error(w, "Content-Type must be application/json", http.StatusUnsupportedMediaType)
+		return
+	}
+	var body struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	token, u, err := h.auth.Login(r.Context(), body.Email, body.Password)
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		http.Error(w, "email or password is incorrect", http.StatusUnauthorized)
+		return
+	}
+	if err != nil {
+		serverError(w, r, "login", err)
+		return
+	}
+	h.setCookie(w, token, int(h.cfg.SessionTTL.Seconds()))
+	writeJSON(w, u)
+}
+
+func (h handlers) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(auth.CookieName); err == nil {
+		if err := h.auth.Logout(r.Context(), c.Value); err != nil {
+			serverError(w, r, "logout", err)
+			return
+		}
+	}
+	h.setCookie(w, "", -1)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handlers) me(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, auth.UserFrom(r.Context()))
+}
+
+func (h handlers) setCookie(w http.ResponseWriter, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name: auth.CookieName, Value: value, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: h.cfg.SecureCookies,
+	})
+}
+
+// spa serves files from the React build, and index.html for any other path so client-side routes work.
+func spa(static fs.FS) http.HandlerFunc {
+	files := http.FileServerFS(static)
+	return func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			http.NotFound(w, r)
+			return
+		}
+		p := strings.TrimPrefix(r.URL.Path, "/")
+		if p != "" {
+			if _, err := fs.Stat(static, p); err == nil {
+				files.ServeHTTP(w, r)
+				return
+			}
+		}
+		index, err := fs.ReadFile(static, "index.html")
+		if err != nil {
+			http.Error(w, "the web app has not been built (run npm run build in web/)", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(index)
+	}
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// serverError logs the error (never request bodies or client data) and returns 500.
+func serverError(w http.ResponseWriter, r *http.Request, op string, err error) {
+	slog.ErrorContext(r.Context(), op, "err", err)
+	http.Error(w, "internal error", http.StatusInternalServerError)
+}
