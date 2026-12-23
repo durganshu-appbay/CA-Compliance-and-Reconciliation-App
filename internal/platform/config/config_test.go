@@ -1,18 +1,31 @@
 package config
 
 import (
+	"maps"
 	"testing"
 	"time"
 )
 
-func env(m map[string]string) func(string) string {
+// required holds the settings that have no default.
+var required = map[string]string{
+	"CA_DATABASE_URL":         "postgres://server",
+	"CA_MIGRATE_DATABASE_URL": "postgres://owner",
+}
+
+// env returns a getenv over the required settings with extra ones added or overridden.
+func env(extra map[string]string) func(string) string {
+	m := maps.Clone(required)
+	maps.Copy(m, extra)
 	return func(k string) string { return m[k] }
 }
 
 func TestLoadDefaults(t *testing.T) {
-	c, err := load(env(map[string]string{"CA_DATABASE_URL": "postgres://x"}))
+	c, err := load(env(nil))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if c.DatabaseURL != "postgres://server" || c.MigrateDatabaseURL != "postgres://owner" {
+		t.Errorf("database URLs: %q, %q", c.DatabaseURL, c.MigrateDatabaseURL)
 	}
 	if c.Mode != ModeOffline || c.ListenAddr != ":8080" || c.SessionTTL != 12*time.Hour || c.SecureCookies {
 		t.Errorf("unexpected defaults: %+v", c)
@@ -20,7 +33,7 @@ func TestLoadDefaults(t *testing.T) {
 }
 
 func TestLoadWebModeUsesSecureCookies(t *testing.T) {
-	c, err := load(env(map[string]string{"CA_DATABASE_URL": "postgres://x", "CA_MODE": "web"}))
+	c, err := load(env(map[string]string{"CA_MODE": "web"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,10 +44,11 @@ func TestLoadWebModeUsesSecureCookies(t *testing.T) {
 
 func TestLoadRejects(t *testing.T) {
 	cases := map[string]map[string]string{
-		"missing database url": {},
-		"unknown mode":         {"CA_DATABASE_URL": "postgres://x", "CA_MODE": "cloud"},
-		"bad session ttl":      {"CA_DATABASE_URL": "postgres://x", "CA_SESSION_TTL": "forever"},
-		"zero session ttl":     {"CA_DATABASE_URL": "postgres://x", "CA_SESSION_TTL": "0s"},
+		"missing database url": {"CA_DATABASE_URL": ""},
+		"missing migrate url":  {"CA_MIGRATE_DATABASE_URL": ""},
+		"unknown mode":         {"CA_MODE": "cloud"},
+		"bad session ttl":      {"CA_SESSION_TTL": "forever"},
+		"zero session ttl":     {"CA_SESSION_TTL": "0s"},
 	}
 	for name, m := range cases {
 		if _, err := load(env(m)); err == nil {

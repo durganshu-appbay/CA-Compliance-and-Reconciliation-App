@@ -45,6 +45,8 @@ jobs:
       - uses: golangci/golangci-lint-action@v8
         with:
           version: v2.16.0
+      - name: Create database roles
+        run: psql "$CA_TEST_DATABASE_URL" -v owner=ca_app -v server_password=ci-only-password -f db/setup-roles.sql
       - name: Go tests
         run: go test ./...
 
