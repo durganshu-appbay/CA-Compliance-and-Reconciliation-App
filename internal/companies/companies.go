@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
@@ -80,6 +81,10 @@ func (s *Service) create(ctx context.Context, firmID, userID int64, legalName, p
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		row, err := q.CreateCompany(ctx, dbgen.CreateCompanyParams{FirmID: firmID, LegalName: legalName, Pan: pan})
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "companies_firm_id_pan_key" {
+			return ValidationError{"pan": "A company with this PAN already exists in your firm."}
+		}
 		if err != nil {
 			return err
 		}

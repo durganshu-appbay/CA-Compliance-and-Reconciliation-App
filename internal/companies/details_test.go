@@ -147,6 +147,23 @@ func TestUpdateRefusesAStaleVersion(t *testing.T) {
 	}
 }
 
+func TestCreateRefusesAPANTheFirmAlreadyHas(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	if _, err := f.s.CreateInFirm(ctx, f.trainee, "Shree Test Traders Pvt Ltd", "AAACS1234Q", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.s.CreateInFirm(ctx, f.ca, "Shree Test Again Pvt Ltd", "aaacs1234q", nil)
+	var verr companies.ValidationError
+	if !errors.As(err, &verr) || verr["pan"] != "A company with this PAN already exists in your firm." {
+		t.Errorf("err = %v, want a field error on pan", err)
+	}
+	// Another firm may have a company with the same PAN.
+	if _, err := f.s.CreateInFirm(ctx, f.other, "Shree Test Traders Pvt Ltd", "AAACS1234Q", nil); err != nil {
+		t.Errorf("other firm: %v", err)
+	}
+}
+
 func TestUpdateChecksFields(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)

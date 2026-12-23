@@ -62,6 +62,21 @@ func TestCreateCompanyRejectsBadInput(t *testing.T) {
 	}
 }
 
+func TestCreateCompanyRejectsADuplicatePAN(t *testing.T) {
+	h, _ := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
+	c := login(t, h)
+	body := `{"legalName":"Shree Test Traders Pvt Ltd","pan":"AAACS1234Q","gstins":[]}`
+	if rec := do(h, http.MethodPost, "/api/companies", body, c); rec.Code != http.StatusCreated {
+		t.Fatalf("first create: %d", rec.Code)
+	}
+	rec := do(h, http.MethodPost, "/api/companies", body, c)
+	var verr struct{ Errors map[string]string }
+	if err := json.NewDecoder(rec.Body).Decode(&verr); err != nil || rec.Code != http.StatusBadRequest ||
+		verr.Errors["pan"] != "A company with this PAN already exists in your firm." {
+		t.Errorf("second create: %d %v %+v, want 400 with an error for pan", rec.Code, err, verr)
+	}
+}
+
 func TestPickerLists(t *testing.T) {
 	h, _ := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
 	c := login(t, h)
