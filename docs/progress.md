@@ -3,10 +3,11 @@
 ## Current step
 
 Step 1 of 6: shared foundation (repo, Go server, PostgreSQL, login, data model, React shell).
+Merged into `main` (PR #1, 2026-12-23). The follow-ups under Next steps finish step 1.
 
 ## Done
 
-Code exists and its tests pass (`go test ./...`). Committed on `foundation/skeleton`, not merged yet.
+Code exists and its tests pass (`go test ./...`, locally and in CI on Linux).
 
 - 2026-12-22 Config from `CA_*` environment variables, offline and web modes (`internal/platform/config`)
 - 2026-12-22 Money as whole paise in int64, parse and Indian-grouped format (`internal/platform/money`)
@@ -19,19 +20,20 @@ Code exists and its tests pass (`go test ./...`). Committed on `foundation/skele
 
 ## In progress
 
-All on branch `foundation/skeleton`, pushed, with a PR open into `main`:
+On `main`, working but not fully verified:
 
 - React shell (login page, layout, sign-out): builds and lints, no automated tests yet
 - `cmd/server`: run, migrate, create-user and service commands; builds for Windows and Linux;
   run and create-user checked by hand, Windows service install not tried (needs admin)
-- CI workflow `.github/workflows/ci.yml`: first run is on the PR; result not checked yet
+- CI: Linux tests, lint and build pass. The Windows build job has never run: GitHub found no
+  Windows runner (2026-12-23), so it was merged without that check
 
 ## Next steps
 
-1. Get CI green on the step 1 PR
+1. Get the Windows CI job to run (re-run it; if no runner again, check Actions billing/limits)
 2. Add a restricted database role for the app (INSERT and SELECT only on `audit_log`)
 3. Install and start the Windows service from an admin shell and check it serves the app
-4. Check the login page and shell in a browser; merge step 1 once approved
+4. Check the login page and shell in a browser
 5. Plan step 2 (first slice: test company, Tally pull, GSTR-1 against the filed return)
 
 ## Decisions
