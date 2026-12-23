@@ -26,6 +26,7 @@ import (
 	"github.com/kardianos/service"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
@@ -177,10 +178,11 @@ func (p *program) Start(service.Service) error {
 		return err
 	}
 	svc := server.Services{
-		Auth:      auth.NewService(pool, p.cfg.SessionTTL),
-		Companies: companies.NewService(pool),
-		Tally:     tally.NewService(pool, tally.NewClient(p.cfg.TallyURL)),
-		Recon:     recon.NewService(pool),
+		Auth:       auth.NewService(pool, p.cfg.SessionTTL),
+		Companies:  companies.NewService(pool),
+		Tally:      tally.NewService(pool, tally.NewClient(p.cfg.TallyURL)),
+		Recon:      recon.NewService(pool),
+		Onboarding: onboarding.NewService(pool),
 	}
 	p.http = &http.Server{
 		Addr:              p.cfg.ListenAddr,

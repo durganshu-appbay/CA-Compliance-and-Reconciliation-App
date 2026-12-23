@@ -44,6 +44,15 @@ type Company struct {
 	Version            int32
 }
 
+type CompanyAnswer struct {
+	FirmID      int64
+	CompanyID   int64
+	QuestionKey string
+	Value       []byte
+	AnsweredBy  int64
+	AnsweredAt  pgtype.Timestamptz
+}
+
 type CompanyDirector struct {
 	ID          int64
 	FirmID      int64
@@ -123,6 +132,12 @@ type Firm struct {
 type GstState struct {
 	Code string
 	Name string
+}
+
+type QuestionSet struct {
+	Version    int32
+	Definition []byte
+	CreatedAt  pgtype.Timestamptz
 }
 
 type ReconRun struct {

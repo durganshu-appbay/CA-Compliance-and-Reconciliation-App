@@ -79,12 +79,8 @@ func (h handlers) listStates(w http.ResponseWriter, r *http.Request) {
 // companyError maps the companies package's errors to HTTP. Field errors are sent as JSON
 // {"errors": {"field": "message"}} so the screen can show each next to its field.
 func companyError(w http.ResponseWriter, r *http.Request, err error) {
-	var verr companies.ValidationError
 	switch {
-	case errors.As(err, &verr):
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		writeJSON(w, map[string]any{"errors": verr})
+	case writeFieldErrors(w, err):
 	case errors.Is(err, companies.ErrNotFound):
 		http.NotFound(w, r)
 	case errors.Is(err, companies.ErrVersionConflict):

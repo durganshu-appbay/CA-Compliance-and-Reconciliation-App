@@ -1,0 +1,45 @@
+package server_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
+)
+
+func TestOnboardingThroughTheAPI(t *testing.T) {
+	h, _ := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
+	c := login(t, h)
+	rec := do(h, http.MethodPost, "/api/companies", `{"legalName":"Shree Test Traders Pvt Ltd","pan":"AAACS1234Q","gstins":[]}`, c)
+	var co companies.Company
+	if err := json.NewDecoder(rec.Body).Decode(&co); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/companies/" + strconv.FormatInt(co.ID, 10) + "/onboarding"
+
+	rec = do(h, http.MethodGet, path, "", c)
+	var v onboarding.View
+	if err := json.NewDecoder(rec.Body).Decode(&v); err != nil || rec.Code != http.StatusOK || v.Total == 0 {
+		t.Fatalf("get: %d %v %+v", rec.Code, err, v)
+	}
+	before := v.Total
+
+	rec = do(h, http.MethodPatch, path, `{"answers":{"entity_type":"private_limited","turnover_last_year":"2,50,00,000"}}`, c)
+	if err := json.NewDecoder(rec.Body).Decode(&v); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("patch: %d %v", rec.Code, err)
+	}
+	if v.Answered != 2 || v.Total <= before {
+		t.Errorf("after answering: %d of %d (before %d); more questions should show", v.Answered, v.Total, before)
+	}
+
+	rec = do(h, http.MethodPatch, path, `{"answers":{"employees_total":-3}}`, c)
+	var verr struct{ Errors map[string]string }
+	if err := json.NewDecoder(rec.Body).Decode(&verr); err != nil || rec.Code != http.StatusBadRequest || verr.Errors["employees_total"] == "" {
+		t.Errorf("invalid patch: %d %v %+v", rec.Code, err, verr)
+	}
+}

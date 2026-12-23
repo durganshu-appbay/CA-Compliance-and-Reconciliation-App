@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
@@ -110,10 +111,11 @@ func run() error {
 	defer fake.Close()
 	cfg := config.Config{SessionTTL: time.Hour}
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, Handler: server.New(cfg, server.Services{
-		Auth:      authSvc,
-		Companies: companies.NewService(pool),
-		Tally:     tally.NewService(pool, tally.NewClient(fake.URL)),
-		Recon:     recon.NewService(pool),
+		Auth:       authSvc,
+		Companies:  companies.NewService(pool),
+		Tally:      tally.NewService(pool, tally.NewClient(fake.URL)),
+		Recon:      recon.NewService(pool),
+		Onboarding: onboarding.NewService(pool),
 	}, web.Dist())}
 
 	go func() {
