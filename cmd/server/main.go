@@ -26,6 +26,7 @@ import (
 	"github.com/kardianos/service"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
@@ -173,6 +174,11 @@ func (p *program) Start(service.Service) error {
 	if err := database.MigrateUp(ctx, p.cfg.MigrateDatabaseURL); err != nil {
 		return err
 	}
+	// Without its documents folder the server does not start, so files never land elsewhere.
+	store, err := documents.NewLocalStore(p.cfg.DocumentsDir)
+	if err != nil {
+		return err
+	}
 	pool, err := database.Open(ctx, p.cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -183,6 +189,7 @@ func (p *program) Start(service.Service) error {
 		Tally:      tally.NewService(pool, tally.NewClient(p.cfg.TallyURL)),
 		Recon:      recon.NewService(pool),
 		Onboarding: onboarding.NewService(pool),
+		Documents:  documents.NewService(pool, store),
 	}
 	p.http = &http.Server{
 		Addr:              p.cfg.ListenAddr,

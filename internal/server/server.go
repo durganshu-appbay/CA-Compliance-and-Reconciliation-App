@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
@@ -28,6 +29,7 @@ type Services struct {
 	Tally      *tally.Service
 	Recon      *recon.Service
 	Onboarding *onboarding.Service
+	Documents  *documents.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -57,6 +59,11 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Get("/forms", h.getForms)
 				r.Get("/calendar", h.getCalendar)
 				r.Get("/documents", h.getDocuments)
+				r.Get("/document-files", h.listDocumentFiles)
+				r.Post("/document-files", h.uploadDocumentFile)
+				r.Post("/document-files/{fileID}/replace", h.replaceDocumentFile)
+				r.Delete("/document-files/{fileID}", h.removeDocumentFile)
+				r.Get("/document-files/{fileID}/content", h.documentContent)
 				r.Post("/filings", h.recordFiling)
 				r.Post("/tally-pull", h.tallyPull)
 				r.Post("/filed-returns", h.uploadFiled)
