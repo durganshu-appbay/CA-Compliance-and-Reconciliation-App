@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { Finding, RunWithFindings } from '@/lib/api'
@@ -41,6 +42,11 @@ function describeKey(f: Finding): string {
 
 const money = (p: number | null) => (p === null ? '—' : formatRupees(p))
 
+// Amount right-aligns money with figures of equal width, so the columns line up.
+function Amount({ children }: { children: ReactNode }) {
+  return <div className="text-right tabular-nums">{children}</div>
+}
+
 // Only the core features: no sorting or filtering yet.
 const features = tableFeatures({})
 const col = createColumnHelper<typeof features, Finding>()
@@ -48,15 +54,15 @@ const columns = col.columns([
   col.accessor('kind', { header: 'Finding', cell: (c) => kindLabels[c.getValue()] ?? c.getValue() }),
   col.display({ id: 'what', header: 'Invoice or group', cell: (c) => describeKey(c.row.original) }),
   col.accessor('field', { header: 'Field', cell: (c) => fieldLabels[c.getValue()] ?? c.getValue() }),
-  col.accessor('booksPaise', { header: 'Books', cell: (c) => money(c.getValue()) }),
-  col.accessor('filedPaise', { header: 'Filed', cell: (c) => money(c.getValue()) }),
+  col.accessor('booksPaise', { header: () => <Amount>Books</Amount>, cell: (c) => <Amount>{money(c.getValue())}</Amount> }),
+  col.accessor('filedPaise', { header: () => <Amount>Filed</Amount>, cell: (c) => <Amount>{money(c.getValue())}</Amount> }),
   col.display({
     id: 'difference',
-    header: 'Differs by',
+    header: () => <Amount>Differs by</Amount>,
     cell: (c) => {
       const { booksPaise: b, filedPaise: f } = c.row.original
-      if (b === null || f === null) return money(b ?? f)
-      return formatRupees(Math.abs(b - f)) // whole paise: integer subtraction is exact
+      if (b === null || f === null) return <Amount>{money(b ?? f)}</Amount>
+      return <Amount>{formatRupees(Math.abs(b - f))}</Amount> // whole paise: integer subtraction is exact
     },
   }),
   col.display({
@@ -77,8 +83,8 @@ export function FindingsTable({ run }: { run: RunWithFindings }) {
   const table = useTable({ features, columns, data: differences })
 
   return (
-    <div className="grid gap-4">
-      <p className="text-sm text-muted-foreground">
+    <div className="grid grid-cols-1 gap-4">
+      <p className="text-[13px] text-muted-foreground">
         GSTIN {run.gstin}, {run.period}. Run by {run.ranBy} on {new Date(run.ranAt).toLocaleString('en-IN')}.{' '}
         <span className="font-medium text-foreground" data-testid="difference-count">
           {differences.length === 0
@@ -88,7 +94,7 @@ export function FindingsTable({ run }: { run: RunWithFindings }) {
       </p>
 
       {notes.length > 0 && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+        <div className="rounded-lg border border-backlog-line bg-backlog-soft px-4 py-3 text-[13px]">
           <p className="font-medium">Not compared — check by hand</p>
           <ul className="mt-1 list-disc pl-5">
             {notes.map((n) => (
@@ -99,6 +105,7 @@ export function FindingsTable({ run }: { run: RunWithFindings }) {
       )}
 
       {differences.length > 0 && (
+        <div className="rounded-lg border bg-card">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
@@ -121,6 +128,7 @@ export function FindingsTable({ run }: { run: RunWithFindings }) {
             ))}
           </TableBody>
         </Table>
+        </div>
       )}
     </div>
   )

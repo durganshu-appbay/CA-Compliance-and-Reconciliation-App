@@ -30,25 +30,26 @@ export function LoginPage() {
         : null
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>CA Compliance</CardTitle>
+    <main className="flex min-h-screen items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-sm gap-4 rounded-lg py-5 shadow-none">
+        <CardHeader className="px-5">
+          <CardTitle className="text-[17px]">CA Compliance</CardTitle>
+          <p className="text-[13px] text-muted-foreground">Sign in with your firm account.</p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-5">
           <form className="grid gap-4" onSubmit={form.handleSubmit((f) => login.mutate(f))} noValidate>
-            <div className="grid gap-2">
+            <div className="grid gap-1.5">
               <Label htmlFor="email">Email</Label>
               <Input id="email" type="email" autoComplete="username" {...form.register('email')} />
               {form.formState.errors.email && (
-                <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
               )}
             </div>
-            <div className="grid gap-2">
+            <div className="grid gap-1.5">
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" autoComplete="current-password" {...form.register('password')} />
               {form.formState.errors.password && (
-                <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+                <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
               )}
             </div>
             {loginError && (

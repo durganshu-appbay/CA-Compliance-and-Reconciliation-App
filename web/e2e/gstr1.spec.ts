@@ -22,7 +22,7 @@ async function reconcileMonth(page: Page, month: string, filedFile: string, vouc
 
 test('GSTR-1: clean month agrees, planted differences are found', async ({ page }) => {
   await signIn(page)
-  await page.getByRole('button', { name: /Shree Test Traders Pvt Ltd/ }).click()
+  await page.getByRole('link', { name: 'Shree Test Traders Pvt Ltd' }).click()
   await page.getByRole('tab', { name: 'GSTR-1 reconciliation' }).click()
   await expect(page.getByText('No reconciliation has been run for this company yet.')).toBeVisible()
 

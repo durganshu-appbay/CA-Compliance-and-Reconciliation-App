@@ -8,3 +8,24 @@ export async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible()
 }
+
+// addCompany opens the "Add company" dialog, fills it in and adds the company.
+export async function addCompany(page: Page, legalName: string, pan: string, gstins = '') {
+  await page.getByRole('button', { name: 'Add company' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New company' })
+  await dialog.getByLabel('Legal name').fill(legalName)
+  await dialog.getByLabel('PAN').fill(pan)
+  if (gstins) await dialog.getByLabel('GSTINs (if registered)').fill(gstins)
+  await dialog.getByRole('button', { name: 'Add company' }).click()
+  await expect(page.getByRole('heading', { name: legalName })).toBeVisible()
+}
+
+// openSection shows one section of the onboarding questions, e.g. openSection(page, 'F').
+export async function openSection(page: Page, letter: string) {
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${letter}\\. `) }).click()
+}
+
+// answerYesNo clicks Yes or No for a question.
+export async function answerYesNo(page: Page, question: string, answer: 'Yes' | 'No') {
+  await page.getByRole('group', { name: question }).getByRole('button', { name: answer }).click()
+}
