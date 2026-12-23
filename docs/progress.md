@@ -3,7 +3,7 @@
 ## Current step
 
 Step 3 of 6 (Spec 1) is merged (PRs #4 to #8), with its UI refresh (PR #9), fixes (PR #10) and
-follow-ups before Save (PR #11); `main` at 87e9020, CI green, no open PRs. Testing goes on.
+follow-ups before Save (PR #11). A read-only Details tab is on `ui/details-read-only`, not pushed.
 
 ## Done
 
@@ -15,15 +15,14 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 3a company details (PR #4): plan 1.2 fields, field checks, missing list, audited
 - 2026-12-23 3b questions (PR #5): sections A to H as JSON, server-side conditions, saved, audited
 - 2026-12-23 3c forms (PR #6): 45 forms, 7 thresholds, 34 rules, each with a pass and fail test
-- 2026-12-23 3d calendar (PR #7): 47 due-date rules (23 with the plan's dates), extensions,
-  filings with acknowledgement numbers, per company and GSTIN, backlog before onboarding month
+- 2026-12-23 3d calendar (PR #7): 47 due-date rules, extensions, filings, backlog before onboarding
 - 2026-12-23 3e documents (PR #8): 38 documents of 1.6 as data, with conditions over the answers
 - Spec 1 "done when" (1.8): five profiles give their forms, calendar, backlog, documents (Go tests)
-- 2026-12-23 UI refresh (PR #9): theme as CSS variables, local Inter, sidebar shell with a URL per
-  company and tab, every screen restyled with loading, empty and error states
-- 2026-12-23 UI fixes (PRs #10, #11): onboarding Save, follow-ups before Save, progress bar, typed
-  DD-MM-YYYY dates with a picker, ₹ and grouping on amounts, errors clear on edit, placeholders,
-  "Select…", calendar sorting, status and due-date filters, yellow "needs CA check"
+- 2026-12-23 UI refresh (PR #9): theme as CSS variables, sidebar shell with URLs, every screen
+- 2026-12-23 UI fixes (PRs #10, #11): onboarding Save, follow-ups before Save, typed dates, ₹,
+  errors clear on edit, placeholders, calendar sorting and filters, yellow "needs CA check"
+- 2026-12-23 Read-only Details (`ui/details-read-only`): Edit, then Save details or Cancel; a new
+  company opens in edit mode; Still needed switches to edit; asks before dropping unsaved changes
 
 ## In progress
 
@@ -34,10 +33,10 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** the developer goes on testing Spec 1 with the CA checklist on the real
-   server (build `web`, `go run ./cmd/server`, http://localhost:8080)
-2. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
-3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
+1. **Exact next step:** developer checks `ui/details-read-only`; then push, PR and merge
+2. The developer goes on testing Spec 1 with the CA checklist on the real server (port 8080)
+3. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
+4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
 ## Decisions
 
@@ -65,6 +64,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - UI fixes: onboarding answers wait for Save (Next saves first; replaces 3b's save on change);
   follow-ups show at once through POST .../onboarding/preview, which saves and audits nothing;
   dates typed DD-MM-YYYY (replaces U6); calendar sort by Due keeps month groups
+- Read-only Details: UI only; onboarding keeps its Save button; leaving asks in an app dialog
 
 ## Open questions
 

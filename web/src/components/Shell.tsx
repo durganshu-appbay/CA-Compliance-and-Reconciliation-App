@@ -2,7 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Building2, LogOut } from 'lucide-react'
 import { type ComponentType, useEffect } from 'react'
 import { type Role, type User, api, roleLabels } from '@/lib/api'
-import { Link, matchRoute, navigate, usePath } from '@/lib/router'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Link, leave, matchRoute, navigate, stay, usePath, usePendingLeave } from '@/lib/router'
 import { CompaniesPage } from '@/pages/CompaniesPage'
 import { CompanyPage } from '@/pages/CompanyPage'
 
@@ -91,6 +93,30 @@ export function Shell({ user }: { user: User }) {
           </div>
         )}
       </main>
+      <LeaveDialog />
     </div>
+  )
+}
+
+// LeaveDialog asks before a move would drop unsaved changes (see setLeaveGuard).
+function LeaveDialog() {
+  const open = usePendingLeave()
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && stay()}>
+      <DialogContent className="sm:max-w-sm" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Discard unsaved changes?</DialogTitle>
+          <DialogDescription>Your changes to this company's details have not been saved.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={stay}>
+            Keep editing
+          </Button>
+          <Button type="button" variant="destructive" onClick={leave}>
+            Discard changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

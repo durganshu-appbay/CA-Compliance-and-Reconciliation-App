@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
+import { openNewCompanyForEditing } from '@/components/CompanyDetailsForm'
 import { ErrorState, LoadingRows } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,6 +26,7 @@ function NewCompany({ open, onOpenChange, onCreated }: { open: boolean; onOpenCh
         gstins.split(/[\s,]+/).filter((g) => g !== ''),
       ),
     onSuccess: async (c) => {
+      openNewCompanyForEditing(c.id)
       await queryClient.invalidateQueries({ queryKey: ['companies'] })
       onCreated(c)
     },

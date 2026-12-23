@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
-import { CircleCheck, Square } from 'lucide-react'
+import { Children, type ReactNode, createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react'
+import { Check, CircleCheck, Pencil, Square } from 'lucide-react'
 import { Controller, type FieldPath, type UseFormReturn, get, useFieldArray, useForm } from 'react-hook-form'
 import { DateInput, dateFormatError, isDate } from '@/components/DateInput'
 import { ErrorState, LoadingRows } from '@/components/States'
@@ -9,11 +9,46 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError, type CompanyDetails, FieldErrors, api, roleLabels } from '@/lib/api'
+import { formatDate } from '@/lib/dates'
+import { setLeaveGuard } from '@/lib/router'
 
 // The server checks every format and returns errors keyed by field path ("directors.0.din"),
 // which are the same names this form uses, so each error shows next to its field.
 
 type Form = UseFormReturn<CompanyDetails>
+
+// The tab opens read-only; Edit turns every field into an input. Fields read this to choose.
+const Editing = createContext(false)
+
+// A company just added opens in edit mode: the Companies page marks it here.
+const newCompanies = new Set<number>()
+export function openNewCompanyForEditing(id: number) {
+  newCompanies.add(id)
+}
+
+// ReadValue shows a field as plain text, or "Not entered" when it is empty.
+function ReadValue({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="grid content-start gap-1">
+      <span className="text-sm leading-none font-medium">{label}</span>
+      <p className={`py-2 text-sm break-words ${text ? '' : 'text-muted-foreground'}`}>{text || 'Not entered'}</p>
+    </div>
+  )
+}
+
+// optionText finds the label of the option with the given value among select children.
+function optionText(children: ReactNode, value: string): string {
+  let found = ''
+  const walk = (nodes: ReactNode) =>
+    Children.forEach(nodes, (n) => {
+      if (found || !isValidElement<{ value?: unknown; children?: ReactNode }>(n)) return
+      if (n.type === 'option') {
+        if (String(n.props.value) === value && value !== '') found = Children.toArray(n.props.children).join('')
+      } else walk(n.props.children)
+    })
+  walk(children)
+  return found
+}
 
 // errorAt returns the error message for a field path, if any.
 function errorAt(form: Form, name: string): string | undefined {
@@ -28,6 +63,7 @@ function Field({ form, name, label, type = 'text', placeholder }: {
   placeholder?: string
 }) {
   const error = errorAt(form, name)
+  if (!useContext(Editing)) return <ReadValue label={label} text={String(form.getValues(name) ?? '')} />
   return (
     <div className="grid gap-1">
       <Label htmlFor={name}>{label}</Label>
@@ -42,6 +78,8 @@ function Field({ form, name, label, type = 'text', placeholder }: {
 // caught here, before saving.
 function DateField({ form, name, label }: { form: Form; name: FieldPath<CompanyDetails>; label: string }) {
   const error = errorAt(form, name)
+  const value = String(form.getValues(name) ?? '')
+  if (!useContext(Editing)) return <ReadValue label={label} text={value && isDate(value) ? formatDate(value) : value} />
   return (
     <div className="grid gap-1">
       <Label htmlFor={name}>{label}</Label>
@@ -67,11 +105,13 @@ function Select({ form, name, label, children, asNumber }: {
   asNumber?: boolean
 }) {
   const error = errorAt(form, name)
+  if (!useContext(Editing)) return <ReadValue label={label} text={optionText(children, String(form.getValues(name) ?? ''))} />
   return (
     <div className="grid gap-1">
       <Label htmlFor={name}>{label}</Label>
       <select
         id={name}
+        aria-invalid={!!error}
         className={selectClass}
         {...form.register(name, {
           onChange: () => form.clearErrors(name),
@@ -99,13 +139,47 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export function CompanyDetailsForm({ companyId }: { companyId: number }) {
   const details = useQuery({ queryKey: ['company', companyId], queryFn: () => api.companyDetails(companyId) })
+  const [editing, setEditing] = useState(() => newCompanies.has(companyId))
+  const [saved, setSaved] = useState(false)
+  useEffect(() => {
+    newCompanies.delete(companyId) // only the first opening is in edit mode
+  }, [companyId])
   if (details.isPending) return <LoadingRows label="Loading the company's details" rows={8} />
   if (details.isError) return <ErrorState message="Could not load the company's details." onRetry={() => details.refetch()} />
   // key: a fresh form whenever a new version is loaded
-  return <DetailsForm key={details.data.version} details={details.data} />
+  return (
+    <DetailsForm
+      key={details.data.version}
+      details={details.data}
+      editing={editing}
+      saved={saved}
+      edit={() => {
+        setSaved(false)
+        setEditing(true)
+      }}
+      done={(wasSaved) => {
+        setSaved(wasSaved)
+        setEditing(false)
+      }}
+    />
+  )
 }
 
-function DetailsForm({ details }: { details: CompanyDetails }) {
+// focusFirstError moves to the first field with an error, in the order the form shows them.
+function focusFirstError() {
+  const el =
+    document.querySelector<HTMLElement>('form [aria-invalid="true"]') ?? document.querySelector<HTMLElement>('form .text-destructive')
+  el?.scrollIntoView({ block: 'center' })
+  el?.focus({ preventScroll: true })
+}
+
+function DetailsForm({ details, editing, saved, edit, done }: {
+  details: CompanyDetails
+  editing: boolean
+  saved: boolean
+  edit: () => void
+  done: (saved: boolean) => void
+}) {
   const queryClient = useQueryClient()
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const states = useQuery({ queryKey: ['states'], queryFn: api.states })
@@ -115,9 +189,34 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
   const directors = useFieldArray({ control: form.control, name: 'directors' })
   const signatories = useFieldArray({ control: form.control, name: 'signatories' })
 
+  // Unsaved changes: ask before leaving by the app's links, and before closing the page.
+  // After a failed save, go to the first error once the form has drawn the messages.
+  const [errorTick, setErrorTick] = useState(0)
+  useEffect(() => {
+    if (errorTick > 0) focusFirstError()
+  }, [errorTick])
+
+  const dirty = editing && form.formState.isDirty
+  const dirtyRef = useRef(dirty)
+  useEffect(() => {
+    dirtyRef.current = dirty
+  })
+  useEffect(() => {
+    setLeaveGuard(() => dirtyRef.current)
+    return () => setLeaveGuard(null)
+  }, [])
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
   const save = useMutation({
     mutationFn: api.updateCompany,
     onSuccess: (saved) => {
+      dirtyRef.current = false
+      done(true)
       queryClient.setQueryData(['company', saved.id], saved)
       void queryClient.invalidateQueries({ queryKey: ['companies'] })
     },
@@ -126,6 +225,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         for (const [path, message] of Object.entries(e.errors)) {
           form.setError(path as FieldPath<CompanyDetails>, { message })
         }
+        setErrorTick((n) => n + 1)
       }
     },
   })
@@ -160,7 +260,20 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
           : null
 
   return (
-    <form className="grid gap-4" onSubmit={form.handleSubmit((d) => save.mutate(d))} noValidate>
+    <Editing.Provider value={editing}>
+    <form className="grid gap-4" onSubmit={form.handleSubmit((d) => save.mutate(d), () => setErrorTick((n) => n + 1))} noValidate>
+      {!editing && (
+        <div className="-mb-1 flex items-center justify-end gap-3">
+          {saved && (
+            <p role="status" className="flex items-center gap-1 text-[13px] text-filed">
+              <Check className="size-3.5" aria-hidden="true" /> Saved
+            </p>
+          )}
+          <Button type="button" variant="outline" onClick={edit}>
+            <Pencil className="size-3.5" aria-hidden="true" /> Edit
+          </Button>
+        </div>
+      )}
       {details.missing.length > 0 ? (
         <section className="rounded-lg border border-backlog-line bg-backlog-soft px-4 py-3" data-testid="missing-details">
           <h2 className="font-semibold">Still needed ({details.missing.length})</h2>
@@ -169,7 +282,11 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
               <li key={m}>
                 <button
                   type="button"
-                  onClick={() => jumpTo(targetFor(m, details.gstins))}
+                  onClick={() => {
+                    // Switching to edit mode first; the field exists once React has drawn it.
+                    if (!editing) edit()
+                    setTimeout(() => jumpTo(targetFor(m, details.gstins)))
+                  }}
                   className="flex items-center gap-2 text-left text-[13px] hover:underline"
                 >
                   <Square className="size-3.5 flex-none text-backlog" aria-hidden="true" />
@@ -226,10 +343,14 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
             </Select>
           </div>
         ))}
-        <Button type="button" variant="outline" size="sm" className="w-fit"
-          onClick={() => gstins.append({ gstin: '', registrationType: '', filingFrequency: '' })}>
-          Add GSTIN
-        </Button>
+        {editing ? (
+          <Button type="button" variant="outline" size="sm" className="w-fit"
+            onClick={() => gstins.append({ gstin: '', registrationType: '', filingFrequency: '' })}>
+            Add GSTIN
+          </Button>
+        ) : (
+          gstins.fields.length === 0 && <p className="text-sm text-muted-foreground">No GSTINs entered.</p>
+        )}
         {errorAt(form, 'gstins') && (
           <p className="text-xs text-destructive">{errorAt(form, 'gstins')}</p>
         )}
@@ -251,15 +372,21 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
             <Select form={form} name={`registrations.${i}.stateCode`} label="State (PT and LWF only)">
               {stateOptions}
             </Select>
-            <Button type="button" variant="ghost" size="sm" onClick={() => registrations.remove(i)}>
-              Remove
-            </Button>
+            {editing && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => registrations.remove(i)}>
+                Remove
+              </Button>
+            )}
           </div>
         ))}
-        <Button type="button" variant="outline" size="sm" className="w-fit"
-          onClick={() => registrations.append({ kind: 'pf', number: '', stateCode: '' })}>
-          Add registration
-        </Button>
+        {editing ? (
+          <Button type="button" variant="outline" size="sm" className="w-fit"
+            onClick={() => registrations.append({ kind: 'pf', number: '', stateCode: '' })}>
+            Add registration
+          </Button>
+        ) : (
+          registrations.fields.length === 0 && <p className="text-sm text-muted-foreground">No other registrations entered.</p>
+        )}
       </Section>
 
       <Section id="section-directors" title="Directors">
@@ -271,37 +398,58 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
             <Field form={form} name={`directors.${i}.designation`} label="Designation" placeholder="e.g. Director" />
             <Field form={form} name={`directors.${i}.email`} label="Email" type="email" placeholder="e.g. name@company.in" />
             <Field form={form} name={`directors.${i}.mobile`} label="Mobile" placeholder="e.g. 9876543210" />
-            <Button type="button" variant="ghost" size="sm" onClick={() => directors.remove(i)}>
-              Remove
-            </Button>
+            {editing && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => directors.remove(i)}>
+                Remove
+              </Button>
+            )}
           </div>
         ))}
-        <Button type="button" variant="outline" size="sm" className="w-fit"
-          onClick={() => directors.append({ name: '', din: '', pan: '', designation: '', email: '', mobile: '' })}>
-          Add director
-        </Button>
+        {editing ? (
+          <Button type="button" variant="outline" size="sm" className="w-fit"
+            onClick={() => directors.append({ name: '', din: '', pan: '', designation: '', email: '', mobile: '' })}>
+            Add director
+          </Button>
+        ) : (
+          directors.fields.length === 0 && <p className="text-sm text-muted-foreground">No directors entered.</p>
+        )}
       </Section>
 
       <Section id="section-signatories" title="Authorised signatories and DSC holders">
         {signatories.fields.map((f, i) => (
           <div key={f.id} className="grid items-end gap-3 md:grid-cols-5">
             <Field form={form} name={`signatories.${i}.name`} label="Name" placeholder="Full name" />
-            <label className="flex h-9 items-center gap-2 text-sm">
-              <input type="checkbox" {...form.register(`signatories.${i}.authorised`)} /> Authorised signatory
-            </label>
-            <label className="flex h-9 items-center gap-2 text-sm">
-              <input type="checkbox" {...form.register(`signatories.${i}.hasDsc`)} /> Holds a DSC
-            </label>
+            {editing ? (
+              <>
+                <label className="flex h-9 items-center gap-2 text-sm">
+                  <input type="checkbox" {...form.register(`signatories.${i}.authorised`)} /> Authorised signatory
+                </label>
+                <label className="flex h-9 items-center gap-2 text-sm">
+                  <input type="checkbox" {...form.register(`signatories.${i}.hasDsc`)} /> Holds a DSC
+                </label>
+              </>
+            ) : (
+              <>
+                <ReadValue label="Authorised signatory" text={form.getValues(`signatories.${i}.authorised`) ? 'Yes' : 'No'} />
+                <ReadValue label="Holds a DSC" text={form.getValues(`signatories.${i}.hasDsc`) ? 'Yes' : 'No'} />
+              </>
+            )}
             <DateField form={form} name={`signatories.${i}.dscExpiry`} label="DSC expiry" />
-            <Button type="button" variant="ghost" size="sm" onClick={() => signatories.remove(i)}>
-              Remove
-            </Button>
+            {editing && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => signatories.remove(i)}>
+                Remove
+              </Button>
+            )}
           </div>
         ))}
-        <Button type="button" variant="outline" size="sm" className="w-fit"
-          onClick={() => signatories.append({ name: '', authorised: false, hasDsc: false, dscExpiry: '' })}>
-          Add signatory
-        </Button>
+        {editing ? (
+          <Button type="button" variant="outline" size="sm" className="w-fit"
+            onClick={() => signatories.append({ name: '', authorised: false, hasDsc: false, dscExpiry: '' })}>
+            Add signatory
+          </Button>
+        ) : (
+          signatories.fields.length === 0 && <p className="text-sm text-muted-foreground">No signatories entered.</p>
+        )}
       </Section>
 
       <Section id="section-auditor" title="Auditor, books and team">
@@ -326,10 +474,24 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
         </div>
       </Section>
 
-      {/* The save bar stays at the bottom of the screen while scrolling the sections. */}
+      {/* While editing, the save bar stays at the bottom of the screen while scrolling the sections. */}
+      {editing && (
       <div className="sticky bottom-0 z-10 -mx-6 flex items-center gap-3 border-t bg-card px-6 py-3">
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? 'Saving…' : 'Save details'}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={save.isPending}
+          onClick={() => {
+            form.reset(details)
+            save.reset()
+            dirtyRef.current = false
+            done(false)
+          }}
+        >
+          Cancel
         </Button>
         {saveError ? (
           <p role="alert" className="text-sm text-destructive">
@@ -339,7 +501,9 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
           <span className="text-[13px] text-muted-foreground">{form.formState.isDirty ? 'Unsaved changes' : ''}</span>
         )}
       </div>
+      )}
     </form>
+    </Editing.Provider>
   )
 }
 
