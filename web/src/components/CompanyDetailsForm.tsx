@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { CircleCheck, Square } from 'lucide-react'
-import { type FieldPath, type UseFormReturn, get, useFieldArray, useForm } from 'react-hook-form'
+import { Controller, type FieldPath, type UseFormReturn, get, useFieldArray, useForm } from 'react-hook-form'
+import { DateInput, dateFormatError, isDate } from '@/components/DateInput'
 import { ErrorState, LoadingRows } from '@/components/States'
+import { selectClass } from '@/lib/styles'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -29,7 +31,29 @@ function Field({ form, name, label, type = 'text', placeholder }: {
   return (
     <div className="grid gap-1">
       <Label htmlFor={name}>{label}</Label>
-      <Input id={name} type={type} placeholder={placeholder} aria-invalid={!!error} {...form.register(name)} />
+      <Input id={name} type={type} placeholder={placeholder} aria-invalid={!!error}
+        {...form.register(name, { onChange: () => form.clearErrors(name) })} />
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+// DateField is a typed DD-MM-YYYY date with a calendar button; a date that is not real is
+// caught here, before saving.
+function DateField({ form, name, label }: { form: Form; name: FieldPath<CompanyDetails>; label: string }) {
+  const error = errorAt(form, name)
+  return (
+    <div className="grid gap-1">
+      <Label htmlFor={name}>{label}</Label>
+      <Controller
+        control={form.control}
+        name={name}
+        rules={{ validate: (v) => isDate(String(v ?? '')) || dateFormatError }}
+        render={({ field }) => (
+          <DateInput id={name} label={label} value={String(field.value ?? '')} invalid={!!error}
+            onChange={(v) => { form.clearErrors(name); field.onChange(v) }} onBlur={field.onBlur} />
+        )}
+      />
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   )
@@ -48,8 +72,11 @@ function Select({ form, name, label, children, asNumber }: {
       <Label htmlFor={name}>{label}</Label>
       <select
         id={name}
-        className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm"
-        {...form.register(name, asNumber ? { setValueAs: (v: string | number | null) => (v === '' || v === null ? null : Number(v)) } : {})}
+        className={selectClass}
+        {...form.register(name, {
+          onChange: () => form.clearErrors(name),
+          ...(asNumber ? { setValueAs: (v: string | number | null) => (v === '' || v === null ? null : Number(v)) } : {}),
+        })}
       >
         {children}
       </select>
@@ -105,7 +132,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
 
   const stateOptions = (
     <>
-      <option value="">—</option>
+      <option value="">Select…</option>
       {states.data?.map((s) => (
         <option key={s.code} value={s.code}>
           {s.name} ({s.code})
@@ -115,7 +142,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
   )
   const personOptions = (
     <>
-      <option value="">—</option>
+      <option value="">Select…</option>
       {people.data?.map((p) => (
         <option key={p.id} value={p.id}>
           {p.name} ({roleLabels[p.role]})
@@ -161,30 +188,30 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
 
       <Section id="section-company" title="Company">
         <div className="grid gap-3 md:grid-cols-3">
-          <Field form={form} name="legalName" label="Legal name" />
-          <Field form={form} name="tradeName" label="Trade name" />
+          <Field form={form} name="legalName" label="Legal name" placeholder="e.g. Sharma Traders Pvt Ltd" />
+          <Field form={form} name="tradeName" label="Trade name" placeholder="e.g. Sharma Traders" />
           <div className="grid gap-1">
             <Label>PAN</Label>
             <p className="h-9 py-2 text-sm">{details.pan}</p>
           </div>
-          <Field form={form} name="cin" label="CIN (or LLPIN)" />
-          <Field form={form} name="incorporationDate" label="Date of incorporation" type="date" />
-          <Field form={form} name="tan" label="TAN" />
-          <Field form={form} name="registeredAddress" label="Registered office address" />
+          <Field form={form} name="cin" label="CIN (or LLPIN)" placeholder="e.g. U72200MH2019PTC123456 or AAA-1234" />
+          <DateField form={form} name="incorporationDate" label="Date of incorporation" />
+          <Field form={form} name="tan" label="TAN" placeholder="e.g. PNEA12345B" />
+          <Field form={form} name="registeredAddress" label="Registered office address" placeholder="Building, street, city, PIN code" />
           <Select form={form} name="registeredState" label="Registered office state">
             {stateOptions}
           </Select>
-          <Field form={form} name="email" label="Email" type="email" />
-          <Field form={form} name="phone" label="Phone" />
+          <Field form={form} name="email" label="Email" type="email" placeholder="e.g. accounts@company.in" />
+          <Field form={form} name="phone" label="Phone" placeholder="e.g. 02012345678" />
         </div>
       </Section>
 
       <Section id="section-gstins" title="GST registrations">
         {gstins.fields.map((f, i) => (
           <div key={f.id} className="grid gap-3 md:grid-cols-3">
-            <Field form={form} name={`gstins.${i}.gstin`} label="GSTIN" />
+            <Field form={form} name={`gstins.${i}.gstin`} label="GSTIN" placeholder="e.g. 27ABCDE1234F1Z5" />
             <Select form={form} name={`gstins.${i}.registrationType`} label="Type">
-              <option value="">—</option>
+              <option value="">Select…</option>
               <option value="regular">Regular</option>
               <option value="composition">Composition</option>
               <option value="isd">Input service distributor</option>
@@ -193,7 +220,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
               <option value="other">Other</option>
             </Select>
             <Select form={form} name={`gstins.${i}.filingFrequency`} label="Filing frequency">
-              <option value="">—</option>
+              <option value="">Select…</option>
               <option value="monthly">Monthly</option>
               <option value="qrmp">QRMP (quarterly)</option>
             </Select>
@@ -220,7 +247,7 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
               <option value="iec">IEC</option>
               <option value="dpiit">DPIIT recognition</option>
             </Select>
-            <Field form={form} name={`registrations.${i}.number`} label="Number" />
+            <Field form={form} name={`registrations.${i}.number`} label="Number" placeholder="As on the certificate" />
             <Select form={form} name={`registrations.${i}.stateCode`} label="State (PT and LWF only)">
               {stateOptions}
             </Select>
@@ -238,12 +265,12 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
       <Section id="section-directors" title="Directors">
         {directors.fields.map((f, i) => (
           <div key={f.id} className="grid items-end gap-3 md:grid-cols-7">
-            <Field form={form} name={`directors.${i}.name`} label="Name" />
-            <Field form={form} name={`directors.${i}.din`} label="DIN" />
-            <Field form={form} name={`directors.${i}.pan`} label="PAN" />
-            <Field form={form} name={`directors.${i}.designation`} label="Designation" />
-            <Field form={form} name={`directors.${i}.email`} label="Email" type="email" />
-            <Field form={form} name={`directors.${i}.mobile`} label="Mobile" />
+            <Field form={form} name={`directors.${i}.name`} label="Name" placeholder="Full name" />
+            <Field form={form} name={`directors.${i}.din`} label="DIN" placeholder="8 digits, e.g. 01234567" />
+            <Field form={form} name={`directors.${i}.pan`} label="PAN" placeholder="e.g. ABCDE1234F" />
+            <Field form={form} name={`directors.${i}.designation`} label="Designation" placeholder="e.g. Director" />
+            <Field form={form} name={`directors.${i}.email`} label="Email" type="email" placeholder="e.g. name@company.in" />
+            <Field form={form} name={`directors.${i}.mobile`} label="Mobile" placeholder="e.g. 9876543210" />
             <Button type="button" variant="ghost" size="sm" onClick={() => directors.remove(i)}>
               Remove
             </Button>
@@ -258,14 +285,14 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
       <Section id="section-signatories" title="Authorised signatories and DSC holders">
         {signatories.fields.map((f, i) => (
           <div key={f.id} className="grid items-end gap-3 md:grid-cols-5">
-            <Field form={form} name={`signatories.${i}.name`} label="Name" />
+            <Field form={form} name={`signatories.${i}.name`} label="Name" placeholder="Full name" />
             <label className="flex h-9 items-center gap-2 text-sm">
               <input type="checkbox" {...form.register(`signatories.${i}.authorised`)} /> Authorised signatory
             </label>
             <label className="flex h-9 items-center gap-2 text-sm">
               <input type="checkbox" {...form.register(`signatories.${i}.hasDsc`)} /> Holds a DSC
             </label>
-            <Field form={form} name={`signatories.${i}.dscExpiry`} label="DSC expiry" type="date" />
+            <DateField form={form} name={`signatories.${i}.dscExpiry`} label="DSC expiry" />
             <Button type="button" variant="ghost" size="sm" onClick={() => signatories.remove(i)}>
               Remove
             </Button>
@@ -279,16 +306,16 @@ function DetailsForm({ details }: { details: CompanyDetails }) {
 
       <Section id="section-auditor" title="Auditor, books and team">
         <div className="grid gap-3 md:grid-cols-3">
-          <Field form={form} name="auditorName" label="Statutory auditor" />
-          <Field form={form} name="auditorFirmRegNo" label="Auditor's firm registration number" />
-          <Field form={form} name="auditorEmail" label="Auditor's email" type="email" />
+          <Field form={form} name="auditorName" label="Statutory auditor" placeholder="e.g. Mehta & Co" />
+          <Field form={form} name="auditorFirmRegNo" label="Auditor's firm registration number" placeholder="e.g. 123456W" />
+          <Field form={form} name="auditorEmail" label="Auditor's email" type="email" placeholder="e.g. audit@firm.in" />
           <Select form={form} name="accountingSoftware" label="Accounting software">
-            <option value="">—</option>
+            <option value="">Select…</option>
             <option value="tally">Tally</option>
             <option value="other">Other</option>
             <option value="none">None</option>
           </Select>
-          <Field form={form} name="booksUpTo" label="Books maintained up to" type="date" />
+          <DateField form={form} name="booksUpTo" label="Books maintained up to" />
           <div />
           <Select form={form} name="traineeId" label="Assigned trainee" asNumber>
             {personOptions}

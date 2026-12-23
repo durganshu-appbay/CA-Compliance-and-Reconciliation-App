@@ -24,7 +24,7 @@ export function StatusBadge({ status }: { status: Status }) {
 /** CaCheckBadge marks a result that rests on a rule a CA has not yet confirmed. */
 export function CaCheckBadge() {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-[5px] border px-[7px] py-px text-xs whitespace-nowrap text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-caution-line bg-caution-soft px-[7px] py-px text-xs whitespace-nowrap text-caution">
       <ShieldQuestion className="size-[13px]" aria-hidden="true" />
       needs CA check
     </span>

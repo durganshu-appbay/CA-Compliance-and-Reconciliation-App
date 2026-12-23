@@ -14,6 +14,9 @@ function NewCompany({ open, onOpenChange, onCreated }: { open: boolean; onOpenCh
   const [legalName, setLegalName] = useState('')
   const [pan, setPan] = useState('')
   const [gstins, setGstins] = useState('')
+  // Fields changed since the last try: their old error no longer applies, so it is hidden.
+  const [edited, setEdited] = useState<Set<string>>(new Set())
+  const edit = (field: string) => setEdited((s) => new Set(s).add(field))
   const create = useMutation({
     mutationFn: () =>
       api.createCompany(
@@ -26,7 +29,8 @@ function NewCompany({ open, onOpenChange, onCreated }: { open: boolean; onOpenCh
       onCreated(c)
     },
   })
-  const errors = create.error instanceof FieldErrors ? create.error.errors : {}
+  const all = create.error instanceof FieldErrors ? create.error.errors : {}
+  const errors = Object.fromEntries(Object.entries(all).filter(([k]) => !edited.has(k.split('.')[0])))
   const gstinError = Object.entries(errors).find(([k]) => k.startsWith('gstins'))?.[1]
 
   return (
@@ -36,6 +40,7 @@ function NewCompany({ open, onOpenChange, onCreated }: { open: boolean; onOpenCh
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault()
+            setEdited(new Set())
             create.mutate()
           }}
         >
@@ -45,17 +50,17 @@ function NewCompany({ open, onOpenChange, onCreated }: { open: boolean; onOpenCh
           </DialogHeader>
           <div className="grid gap-1.5">
             <Label htmlFor="new-legal-name">Legal name</Label>
-            <Input id="new-legal-name" value={legalName} onChange={(e) => setLegalName(e.target.value)} aria-invalid={!!errors.legalName} />
+            <Input id="new-legal-name" value={legalName} onChange={(e) => { setLegalName(e.target.value); edit('legalName') }} placeholder="e.g. Sharma Traders Pvt Ltd" aria-invalid={!!errors.legalName} />
             {errors.legalName && <p className="text-xs text-destructive">{errors.legalName}</p>}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="new-pan">PAN</Label>
-            <Input id="new-pan" value={pan} onChange={(e) => setPan(e.target.value)} aria-invalid={!!errors.pan} />
+            <Input id="new-pan" value={pan} onChange={(e) => { setPan(e.target.value); edit('pan') }} placeholder="e.g. ABCDE1234F" aria-invalid={!!errors.pan} />
             {errors.pan && <p className="text-xs text-destructive">{errors.pan}</p>}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="new-gstins">GSTINs (if registered)</Label>
-            <Input id="new-gstins" value={gstins} onChange={(e) => setGstins(e.target.value)} placeholder="Separate with commas" aria-invalid={!!gstinError} />
+            <Input id="new-gstins" value={gstins} onChange={(e) => { setGstins(e.target.value); edit('gstins') }} placeholder="e.g. 27ABCDE1234F1Z5, separate with commas" aria-invalid={!!gstinError} />
             {gstinError && <p className="text-xs text-destructive">{gstinError}</p>}
           </div>
           {create.isError && !(create.error instanceof FieldErrors) && (

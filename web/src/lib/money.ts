@@ -23,3 +23,17 @@ export function formatRupees(paise: number): string {
 
   return `${negative ? '-' : ''}₹${grouped}.${fraction}`
 }
+
+/**
+ * groupRupees reformats typed rupees ("15000000", "1,50,00,000" or "150000.5") with Indian
+ * digit grouping ("1,50,00,000.00"), by splitting digits. Text that is not a plain amount
+ * comes back unchanged, so the server can say what is wrong with it.
+ */
+export function groupRupees(text: string): string {
+  const m = /^(\d[\d,]*)(?:\.(\d{1,2}))?$/.exec(text.trim().replace(/^₹\s*/, ''))
+  if (!m) return text
+  const whole = m[1].replace(/,/g, '').replace(/^0+(?=\d)/, '')
+  const paise = Number(whole + (m[2] ?? '').padEnd(2, '0'))
+  if (!Number.isSafeInteger(paise)) return text
+  return formatRupees(paise).replace('₹', '')
+}

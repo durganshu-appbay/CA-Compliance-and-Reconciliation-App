@@ -40,3 +40,23 @@ export function monthYear(key: string): string {
   const [y, m] = parts(`${key}-01`)
   return `${months[m - 1]} ${y}`
 }
+
+/** toDMY shows "2019-06-14" as "14-06-2019", the format people type. */
+export function toDMY(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
+  const [y, m, d] = iso.split('-')
+  return `${d}-${m}-${y}`
+}
+
+/**
+ * fromDMY reads a typed date, "14-06-2019" (or with / or .), as "2019-06-14". It returns null
+ * when the text is not a real calendar date, such as 31-02-2026.
+ */
+export function fromDMY(text: string): string | null {
+  const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text.trim())
+  if (!m) return null
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const t = new Date(Date.UTC(y, mo - 1, d))
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null
+  return `${m[3]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
