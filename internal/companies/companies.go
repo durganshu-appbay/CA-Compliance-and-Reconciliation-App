@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -71,6 +72,8 @@ func (s *Service) create(ctx context.Context, firmID, userID int64, legalName, p
 			v["gstins."+strconv.Itoa(i)] = "must look like 99AAAAA9999A9Z9"
 		case g[2:12] != pan:
 			v["gstins."+strconv.Itoa(i)] = "does not contain the company's PAN"
+		case slices.Contains(clean[:i], g):
+			v["gstins."+strconv.Itoa(i)] = g + " is listed twice"
 		}
 	}
 	if len(v) > 0 {
