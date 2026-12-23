@@ -3,7 +3,7 @@
 ## Current step
 
 Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), and so is the UI refresh of its screens
-(PR #9). Fixes from the developer's first look (14 items) are on branch `ui/fixes`, not pushed.
+(PR #9). Fixes from the developer's first look (14 items) are in PR #10; the CA checklist matches them.
 
 ## Done
 
@@ -21,7 +21,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - Spec 1 "done when" (1.8): five profiles give their forms, calendar, backlog, documents (Go tests)
 - 2026-12-23 UI refresh (PR #9): theme as CSS variables, local Inter, sidebar shell with a URL per
   company and tab, every screen restyled with loading, empty and error states
-- 2026-12-23 UI fixes (`ui/fixes`): onboarding Save button and saved/unsaved progress bar, typed
+- 2026-12-23 UI fixes (PR #10): onboarding Save button and saved/unsaved progress bar, typed
   DD-MM-YYYY dates with a picker, ₹ and grouping on amounts, errors clear on edit, placeholders,
   "Select…", calendar sorting, status and due-date filters, yellow "needs CA check"
 
@@ -33,7 +33,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** developer checks `ui/fixes`; then push, PR, merge; update the checklist
+1. **Exact next step:** merge PR #10 once CI is green and the developer approves
 2. The developer's unit testing of Spec 1 (`go run ./tools/e2eserver`, http://localhost:8091)
 3. A CA confirms the rules, due dates, document list and the five profiles' expected results
 4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
