@@ -104,6 +104,7 @@ test('the document list follows the answers and the accounting software', async 
 
   // Books in Tally: bank statements are no longer asked for.
   await page.getByRole('tab', { name: 'Details' }).click()
+  await page.getByRole('button', { name: 'Edit' }).click()
   await page.getByLabel('Accounting software').selectOption({ label: 'Tally' })
   await page.getByRole('button', { name: 'Save details' }).click()
   await expect(page.getByTestId('missing-details')).not.toContainText('Accounting software')

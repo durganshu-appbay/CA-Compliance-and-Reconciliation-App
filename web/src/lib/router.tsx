@@ -22,9 +22,67 @@ export function usePath(): string {
 /** navigate goes to a path; replace swaps the history entry instead of adding one. */
 export function navigate(path: string, replace = false) {
   if (path === window.location.pathname) return
+  if (guard?.()) {
+    pending = { path, replace }
+    window.dispatchEvent(new Event(PENDING))
+    return
+  }
+  go(path, replace)
+}
+
+function go(path: string, replace: boolean) {
   window.history[replace ? 'replaceState' : 'pushState'](null, '', path)
+  shownPath = path
   window.dispatchEvent(new Event(CHANGE))
   window.scrollTo(0, 0)
+}
+
+// Leaving with unsaved changes. A screen with changes sets a guard; while it says there are
+// changes, navigate holds the move as "pending" until the person confirms or stays.
+const PENDING = 'app:leave-pending'
+let guard: (() => boolean) | null = null
+let pending: { path: string; replace: boolean } | null = null
+let shownPath = window.location.pathname
+
+/** setLeaveGuard registers (or, with null, removes) the check for unsaved changes. */
+export function setLeaveGuard(g: (() => boolean) | null) {
+  guard = g
+}
+
+// Back and Forward change the address before anyone can ask: put the shown page back, and
+// hold the move like any other.
+window.addEventListener('popstate', () => {
+  const to = window.location.pathname
+  if (to !== shownPath && guard?.()) {
+    window.history.pushState(null, '', shownPath)
+    pending = { path: to, replace: false }
+    window.dispatchEvent(new Event(PENDING))
+    return
+  }
+  shownPath = to
+})
+
+function subscribePending(onChange: () => void) {
+  window.addEventListener(PENDING, onChange)
+  return () => window.removeEventListener(PENDING, onChange)
+}
+
+/** usePendingLeave is true while a move waits for the person to confirm leaving. */
+export function usePendingLeave(): boolean {
+  return useSyncExternalStore(subscribePending, () => pending !== null)
+}
+
+/** leave makes the pending move, dropping the unsaved changes; stay cancels it. */
+export function leave() {
+  const p = pending
+  pending = null
+  guard = null
+  window.dispatchEvent(new Event(PENDING))
+  if (p) go(p.path, p.replace)
+}
+export function stay() {
+  pending = null
+  window.dispatchEvent(new Event(PENDING))
 }
 
 export const companyTabs = ['details', 'questions', 'forms', 'calendar', 'documents', 'gstr1'] as const
