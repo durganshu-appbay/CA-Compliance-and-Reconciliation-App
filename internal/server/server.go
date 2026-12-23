@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
@@ -22,10 +23,11 @@ import (
 
 // Services are what the handlers call.
 type Services struct {
-	Auth      *auth.Service
-	Companies *companies.Service
-	Tally     *tally.Service
-	Recon     *recon.Service
+	Auth       *auth.Service
+	Companies  *companies.Service
+	Tally      *tally.Service
+	Recon      *recon.Service
+	Onboarding *onboarding.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -49,6 +51,8 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 			r.Route("/companies/{companyID}", func(r chi.Router) {
 				r.Get("/", h.getCompany)
 				r.Put("/", h.updateCompany)
+				r.Get("/onboarding", h.getOnboarding)
+				r.Patch("/onboarding", h.saveOnboarding)
 				r.Post("/tally-pull", h.tallyPull)
 				r.Post("/filed-returns", h.uploadFiled)
 				r.Post("/reconcile", h.reconcile)

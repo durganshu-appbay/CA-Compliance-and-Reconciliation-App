@@ -87,7 +87,8 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (pull only), `internal/forms/gstr1`,
-`internal/recon` (GSTR-1 only), `tools/e2eserver`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
+`internal/recon` (GSTR-1 only), `internal/onboarding` (questions), `tools/e2eserver`, `db/`, `web/`
+(with `web/e2e`). The rest is proposed.
 
 ```
 cmd/server/           Go server (Windows service or Linux container)
@@ -99,7 +100,7 @@ tools/e2eserver/      Throwaway database + fake Tally + app, for Playwright (dev
 web/e2e/              Playwright tests
 cmd/tally-connector/  Small Windows service for web mode
 internal/platform/    Shared: database, auth, audit log, LLM client, money
-internal/onboarding/  Spec 1
+internal/onboarding/  Spec 1: onboarding questions (JSON tree in question_sets, expr conditions)
 internal/tally/       Spec 2: pull and push
 internal/forms/       Spec 2: form preparation
 internal/recon/       Spec 2: reconciliation and liability ledger

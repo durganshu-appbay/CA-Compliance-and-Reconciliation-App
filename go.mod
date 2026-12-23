@@ -3,6 +3,7 @@ module github.com/durganshu-appbay/ca-compliance-and-reconciliation-app
 go 1.27.5
 
 require (
+	github.com/expr-lang/expr v1.18.2
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/kardianos/service v1.3.0

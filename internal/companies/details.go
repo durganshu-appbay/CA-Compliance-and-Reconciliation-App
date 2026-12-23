@@ -93,6 +93,9 @@ func (v ValidationError) Error() string {
 	return "invalid company details: " + strings.Join(parts, "; ")
 }
 
+// FieldErrors lets the HTTP layer show each message next to its field.
+func (v ValidationError) FieldErrors() map[string]string { return v }
+
 var ErrVersionConflict = errors.New("companies: the details were changed by someone else; reload and try again")
 
 var (
