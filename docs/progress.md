@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 3 of 6 (Spec 1) is done and merged (PRs #4 to #8), with its UI refresh (PR #9) and fixes
-(PR #10). Testing found that follow-up questions waited for Save; the fix is PR #11, open.
+Step 3 of 6 (Spec 1) is merged (PRs #4 to #8), with its UI refresh (PR #9), fixes (PR #10) and
+follow-ups before Save (PR #11); `main` at 87e9020, CI green, no open PRs. Testing goes on.
 
 ## Done
 
@@ -21,7 +21,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - Spec 1 "done when" (1.8): five profiles give their forms, calendar, backlog, documents (Go tests)
 - 2026-12-23 UI refresh (PR #9): theme as CSS variables, local Inter, sidebar shell with a URL per
   company and tab, every screen restyled with loading, empty and error states
-- 2026-12-23 UI fixes (PR #10): onboarding Save button and saved/unsaved progress bar, typed
+- 2026-12-23 UI fixes (PRs #10, #11): onboarding Save, follow-ups before Save, progress bar, typed
   DD-MM-YYYY dates with a picker, ₹ and grouping on amounts, errors clear on edit, placeholders,
   "Select…", calendar sorting, status and due-date filters, yellow "needs CA check"
 
@@ -34,8 +34,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** merge PR #11 once CI is green and approved, then the developer goes on
-   testing Spec 1 with the CA checklist on the real server (`go run ./cmd/server`, :8080)
+1. **Exact next step:** the developer goes on testing Spec 1 with the CA checklist on the real
+   server (build `web`, `go run ./cmd/server`, http://localhost:8080)
 2. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
 3. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
 
