@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 3 of 6 (Spec 1) is merged, with its UI work (PRs #4 to #12), uploads (#13) and fixes (#14, #15).
-Testing goes on; the CA checklist covers uploads (section 7).
+Step 3 of 6 (Spec 1) is merged with its UI work, uploads and fixes (PRs #4 to #15); `main` at
+6e50043, CI green, no open PRs. The developer's testing on the real server is under way.
 
 ## Done
 
@@ -12,8 +12,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-22 Step 1 foundation: config, money (int64 paise), login and roles, audit log, React shell
 - 2026-12-23 Restricted database role (PR #2): server runs as `ca_server`, cannot change audit rows
 - 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
-- 2026-12-23 3a company details (PR #4): plan 1.2 fields, field checks, missing list, audited
-- 2026-12-23 3b questions (PR #5): sections A to H as JSON, server-side conditions, saved, audited
+- 2026-12-23 3a details, 3b questions (PRs #4, #5): field checks, missing list, sections A-H
 - 2026-12-23 3c forms (PR #6): 45 forms, 7 thresholds, 34 rules, each with a pass and fail test
 - 2026-12-23 3d calendar (PR #7): 47 due-date rules, extensions, filings, backlog before onboarding
 - 2026-12-23 3e documents (PR #8): 38 documents of 1.6 as data, with conditions over the answers
@@ -28,12 +27,13 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - From step 2: Tally XML is hand-written (needs one real TallyPrime pull); GSTR-1 mapping, match
   rules and GST state codes need a CA check; Windows service install not tried
 - Every rule, threshold, due date and document condition is "needs CA check"
-- CA checklist was updated from the code, not walked through in the app; counts may be off
+- Spec 1 testing with the CA checklist (written from the code; counts may be off); invented
+  specimen upload files are in `%USERPROFILE%\.ca-compliance-dev\test-files`, outside the repo
 
 ## Next steps
 
-1. **Exact next step:** the developer goes on testing Spec 1 with the CA checklist on the real
-   server (build `web`, `go run ./cmd/server`, http://localhost:8080)
+1. **Exact next step:** finish the checklist on the real server (`go run ./cmd/server`, :8080),
+   section 7 with the specimen files; note anything that differs in its Notes table
 2. add document encryption before any real client files are uploaded
 3. Fix what the testing finds; a CA confirms the rules, due dates, documents and five profiles
 4. Then step 4 (plan first, for approval): Spec 2's remaining forms, reconciliation, Tally push
