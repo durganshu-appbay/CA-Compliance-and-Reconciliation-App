@@ -9,8 +9,7 @@ Step 3 of 6 (Spec 1) is merged with its UI work, uploads and fixes (PRs #4 to #1
 
 Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally and in CI).
 
-- 2026-12-22 Step 1 foundation: config, money (int64 paise), login and roles, audit log, React shell
-- 2026-12-23 Restricted database role (PR #2): server runs as `ca_server`, cannot change audit rows
+- 2026-12-22 Step 1 foundation: money in paise, login, roles, audit log; `ca_server` role (PR #2)
 - 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
 - 2026-12-23 3a details, 3b questions (PRs #4, #5): field checks, missing list, sections A-H
 - 2026-12-23 3c forms (PR #6): 45 forms, 7 thresholds, 34 rules, each with a pass and fail test
@@ -65,6 +64,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - documents are stored unencrypted during development (differs from plan 1.7)
 - Uploads: every role may upload, replace and remove; no CA_DOCUMENTS_DIR, no server; periods
   cover the last two financial years and open on the last completed month and year
+- documents folder setup moves into the Windows installer; by hand until then (docs/documents.md)
 
 ## Open questions
 
