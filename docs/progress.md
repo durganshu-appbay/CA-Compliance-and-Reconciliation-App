@@ -11,8 +11,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 - 2026-12-22 Step 1 foundation: money in paise, login, roles, audit log; `ca_server` role (PR #2)
 - 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
-- 2026-12-23 Spec 1 (PRs #4 to #8): details, questions, 45 forms and 34 rules, 47 due-date rules,
-  38 documents; "done when" (1.8) passes for five profiles
+- 2026-12-23 Spec 1 (PRs #4 to #8): 45 forms, 34 rules, 47 due dates, 38 documents; 1.8 passes
 - 2026-12-23 UI (PRs #9 to #12); uploads (PR #13); duplicate PAN or GSTIN field errors (#14, #15)
 - 2026-12-28 4a full Tally pull (PR #16):
   - link one Tally company per app company; full and changes sync per financial year; deleted
@@ -46,8 +45,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - golangci-lint and oxlint; CI builds on Windows and Linux; LF line endings
 - Spec 1: missing values are "cannot decide"; rules change only by migration; all roles onboard,
   only the CA approves; the server decides which questions show; a rule applies when true
-- 3c-3e: CIN for companies, LLPIN for LLPs; calendar = current financial year; backlog = due
-  before the onboarding month; extra documents tied to the fact that calls for them
+- 3c-3e: CIN/LLPIN by entity; calendar = current FY; backlog = due before the onboarding month
 - UI: own router, local Inter, shadcn; answers wait for Save; dates typed DD-MM-YYYY
 - Documents stored unencrypted during development (differs from plan 1.7); every role may upload;
   the folder's setup moves into the Windows installer (by hand until then, docs/documents.md)
