@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 4 of 6 (Spec 2): sub-step 4a, the full Tally pull, is merged (PR #16); `main` at 55ccb1b,
-CI green, no open PRs. Step 3 (Spec 1) is merged (PRs #4 to #15); its testing goes on.
+Step 4 of 6 (Spec 2): sub-step 4a, the full Tally pull, is merged (PR #16) and checked on the real server;
+CI green, no open PRs; 4b is being planned. Step 3 (Spec 1) is merged (PRs #4 to #15); its testing goes on.
 
 ## Done
 
@@ -22,20 +22,18 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   - GSTR-1 now reads the synced books; the step-2 pull is gone (its tables stay)
   - Tally test data recorded from TallyPrime 7.2 (Educational Mode) by `tools/tallyrecord`
   - scheduled sync: a River job syncs every linked company's changes when CA_TALLY_SYNC_EVERY is set
+  - 2026-12-28 checklist section 9 (Books) passed on the real server with TallyPrime 7.2
 
 ## In progress
 
-- 4a not yet tried on the real server (`go run ./cmd/server` adds the new tables on start)
 - Every rule, threshold, due date, document condition and ledger rule is "needs CA check"
 - Spec 1 testing with the CA checklist on the real server; specimen files are outside the repo
 
 ## Next steps
 
-1. **Exact next step:** on the real server, open a company's Books tab, link Test Softworks
-   Pvt Ltd (TallyPrime open), run a full sync of 2026-27 and check the trial balance and bills
+1. **Exact next step:** approve the 4b plan (other-side uploads: GSTR-2B, Form 168, AIS), then build it
 2. Enter one opening bill by hand in the test company, so opening bills can be read
 3. Finish the Spec 1 checklist (section 7, uploads); add document encryption before real files
-4. Then 4b: other-side uploads (GSTR-2B, Form 168, AIS) — plan first
 
 ## Decisions
 
