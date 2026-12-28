@@ -25,6 +25,49 @@ export class ApiError extends Error {
   }
 }
 
+// Books from Tally (Spec 2, 4a). Amounts are whole paise, debit negative and credit positive,
+// as Tally signs them. Dates are ISO timestamps from the server; only their date part is used.
+export type TallyLink = { tallyName: string; booksFrom: string }
+export type SyncInfo = {
+  id: number
+  fy: string
+  kind: 'full' | 'changes'
+  status: 'ok' | 'failed'
+  error: string
+  added: number
+  changed: number
+  deleted: number
+  startedBy: string
+  finishedAt: string
+}
+export type TallyStatus = { link: TallyLink | null; syncs: SyncInfo[]; synced: string[]; years: string[]; today: string }
+export type OpenTallyCompany = { name: string; guid: string; booksFrom: string }
+export type SyncResult = { syncId: number; fy: string; kind: string; added: number; changed: number; deleted: number }
+export type TBMonth = { debit: number; credit: number; closing: number }
+export type TrialBalance = {
+  fy: string
+  months: string[]
+  ledgers: { ledger: string; group: string; primaryGroup: string; opening: number; months: TBMonth[] }[]
+}
+export type OpenBill = {
+  party: string
+  name: string
+  type: string
+  date: string
+  due: string | null
+  amount: number
+  daysLate: number
+  reference: string
+}
+export type LedgerCategory = {
+  guid: string
+  name: string
+  group: string
+  category: string
+  source: 'person' | 'rule' | ''
+  chosenBy: string
+}
+
 export type Company = {
   id: number
   legalName: string
@@ -242,8 +285,18 @@ export const api = {
   removeDocumentFile: (id: number, fileId: number) => request<void>('DELETE', `/companies/${id}/document-files/${fileId}`),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
-  tallyPull: (companyId: number, from: string, to: string) =>
-    request<{ pullId: number; voucherCount: number }>('POST', `/companies/${companyId}/tally-pull`, { from, to }),
+  tallyStatus: (id: number) => request<TallyStatus>('GET', `/companies/${id}/tally`),
+  tallyCompanies: (id: number) => request<OpenTallyCompany[]>('GET', `/companies/${id}/tally/companies`),
+  tallyLink: (id: number, guid: string) => request<TallyLink>('POST', `/companies/${id}/tally/link`, { guid }),
+  tallySync: (id: number, fy: string, kind: 'full' | 'changes') =>
+    request<SyncResult>('POST', `/companies/${id}/tally/sync`, { fy, kind }),
+  trialBalance: (id: number, fy: string) =>
+    request<TrialBalance>('GET', `/companies/${id}/books/trial-balance?fy=${encodeURIComponent(fy)}`),
+  bills: (id: number, asOf: string) => request<OpenBill[]>('GET', `/companies/${id}/books/bills?asOf=${asOf}`),
+  ledgerCategories: (id: number) =>
+    request<{ ledgers: LedgerCategory[]; categories: { code: string; label: string }[] }>('GET', `/companies/${id}/books/ledgers`),
+  setLedgerCategory: (id: number, guid: string, category: string) =>
+    request<void>('PUT', `/companies/${id}/books/ledgers/${encodeURIComponent(guid)}/category`, { category }),
   uploadFiled: (companyId: number, fileText: string) =>
     request<{ id: number; gstin: string; period: string }>('POST', `/companies/${companyId}/filed-returns`, undefined, fileText),
   reconcile: (companyId: number, gstin: string, period: string) =>

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { BooksPanel } from '@/components/BooksPanel'
 import { CalendarView } from '@/components/CalendarView'
 import { CompanyDetailsForm } from '@/components/CompanyDetailsForm'
 import { DocumentsList } from '@/components/DocumentsList'
@@ -16,12 +17,6 @@ import { ErrorState, LoadingRows } from '@/components/States'
 import { type Company, api } from '@/lib/api'
 import { type CompanyTab, Link, companyPath } from '@/lib/router'
 
-// lastDay returns the last date of a "YYYY-MM" month as "YYYY-MM-DD".
-function lastDay(month: string): string {
-  const [y, m] = month.split('-').map(Number)
-  return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`
-}
-
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.'
 }
@@ -32,6 +27,7 @@ const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'forms', label: 'Forms' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'documents', label: 'Documents' },
+  { id: 'books', label: 'Books' },
   { id: 'gstr1', label: 'GSTR-1 reconciliation' },
 ]
 
@@ -118,6 +114,7 @@ function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
       {tab === 'forms' && <FormsList companyId={company.id} />}
       {tab === 'calendar' && <CalendarView companyId={company.id} />}
       {tab === 'documents' && <DocumentsList companyId={company.id} />}
+      {tab === 'books' && <BooksPanel companyId={company.id} />}
       {tab === 'gstr1' && <Gstr1Panel company={company} />}
     </div>
   )
@@ -131,7 +128,6 @@ function Gstr1Panel({ company }: { company: Company }) {
 
   const findings = useQuery({ queryKey: ['findings', company.id], queryFn: () => api.findings(company.id) })
 
-  const pull = useMutation({ mutationFn: () => api.tallyPull(company.id, `${month}-01`, lastDay(month)) })
   const upload = useMutation({
     mutationFn: async () => api.uploadFiled(company.id, await file!.text()),
   })
@@ -166,15 +162,16 @@ function Gstr1Panel({ company }: { company: Company }) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-semibold">1. Pull from Tally</CardTitle>
+            <CardTitle className="text-sm font-semibold">1. Books from Tally</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <p className="text-sm text-muted-foreground">TallyPrime must be open with this company loaded.</p>
-            <Button disabled={!month || pull.isPending} onClick={() => pull.mutate()}>
-              {pull.isPending ? 'Pulling…' : 'Pull sales vouchers'}
-            </Button>
-            {pull.isSuccess && <p className="text-sm">Pulled {pull.data.voucherCount} sales vouchers.</p>}
-            {pull.isError && <p className="text-sm text-destructive">{errorText(pull.error)}</p>}
+            <p className="text-sm text-muted-foreground">
+              GSTR-1 reads the books as last synced from Tally. Sync the month's financial year on the{' '}
+              <Link href={companyPath(company.id, 'books')} className="text-primary underline">
+                Books tab
+              </Link>{' '}
+              first.
+            </p>
           </CardContent>
         </Card>
 

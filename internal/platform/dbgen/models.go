@@ -30,6 +30,71 @@ type AuditLog struct {
 	NewValue   []byte
 }
 
+type BookBillRef struct {
+	ID           int64
+	VoucherID    int64
+	LinePosition int32
+	BillName     string
+	BillType     string
+	CreditPeriod string
+	AmountPaise  int64
+}
+
+type BookItem struct {
+	ID          int64
+	VoucherID   int64
+	Position    int32
+	ItemName    string
+	Quantity    string
+	Rate        string
+	AmountPaise int64
+	LedgerName  string
+}
+
+type BookLine struct {
+	ID          int64
+	VoucherID   int64
+	Position    int32
+	LedgerName  string
+	AmountPaise int64
+}
+
+type BookVoucher struct {
+	ID                int64
+	FirmID            int64
+	CompanyID         int64
+	Fy                string
+	Guid              string
+	MasterID          int64
+	AlterID           int64
+	VoucherType       string
+	BaseType          string
+	VoucherNumber     string
+	VoucherDate       pgtype.Date
+	Reference         string
+	ReferenceDate     pgtype.Date
+	PartyName         string
+	PartyGstin        string
+	PlaceOfSupply     string
+	PlaceOfSupplyName string
+	Narration         string
+	Cancelled         bool
+	Optional          bool
+	DeletedAt         pgtype.Timestamptz
+	SyncID            int64
+}
+
+type BookVoucherVersion struct {
+	ID         int64
+	FirmID     int64
+	VoucherID  int64
+	AlterID    int64
+	Reason     string
+	Data       []byte
+	SyncID     int64
+	ReplacedAt pgtype.Timestamptz
+}
+
 type Company struct {
 	ID                 int64
 	FirmID             int64
@@ -214,6 +279,28 @@ type GstState struct {
 	Name string
 }
 
+type LedgerCategory struct {
+	Code  string
+	Label string
+}
+
+type LedgerCategoryChoice struct {
+	CompanyID   int64
+	FirmID      int64
+	LedgerGuid  string
+	Category    string
+	ConfirmedBy int64
+	ConfirmedAt pgtype.Timestamptz
+}
+
+type LedgerCategoryRule struct {
+	ID           int64
+	PrimaryGroup string
+	TaxType      pgtype.Text
+	GstDutyHead  pgtype.Text
+	Category     string
+}
+
 type QuestionSet struct {
 	Version    int32
 	Definition []byte
@@ -226,10 +313,11 @@ type ReconRun struct {
 	CompanyID     int64
 	Gstin         string
 	Period        string
-	PullID        int64
+	PullID        pgtype.Int8
 	FiledReturnID int64
 	RanBy         int64
 	RanAt         pgtype.Timestamptz
+	SyncID        pgtype.Int8
 }
 
 type Session struct {
@@ -237,6 +325,62 @@ type Session struct {
 	UserID    int64
 	CreatedAt pgtype.Timestamptz
 	ExpiresAt pgtype.Timestamptz
+}
+
+type TallyGroup struct {
+	ID           int64
+	FirmID       int64
+	CompanyID    int64
+	Guid         string
+	Name         string
+	Parent       string
+	PrimaryGroup string
+	IsRevenue    bool
+	AlterID      int64
+	DeletedAt    pgtype.Timestamptz
+}
+
+type TallyGstRate struct {
+	ID             int64
+	FirmID         int64
+	CompanyID      int64
+	MasterGuid     string
+	ApplicableFrom pgtype.Date
+	Taxability     string
+	Hsn            string
+	IgstBp         int32
+	CgstBp         int32
+	SgstBp         int32
+}
+
+type TallyLedger struct {
+	ID           int64
+	FirmID       int64
+	CompanyID    int64
+	Guid         string
+	Name         string
+	Parent       string
+	PrimaryGroup string
+	OpeningPaise int64
+	Pan          string
+	Gstin        string
+	GstRegType   string
+	State        string
+	TaxType      string
+	GstDutyHead  string
+	BillWise     bool
+	AlterID      int64
+	DeletedAt    pgtype.Timestamptz
+}
+
+type TallyLink struct {
+	CompanyID int64
+	FirmID    int64
+	TallyGuid string
+	TallyName string
+	BooksFrom pgtype.Date
+	LinkedBy  int64
+	LinkedAt  pgtype.Timestamptz
 }
 
 type TallyPull struct {
@@ -248,6 +392,35 @@ type TallyPull struct {
 	PulledBy     int64
 	PulledAt     pgtype.Timestamptz
 	VoucherCount int32
+}
+
+type TallyStockItem struct {
+	ID        int64
+	FirmID    int64
+	CompanyID int64
+	Guid      string
+	Name      string
+	Parent    string
+	Unit      string
+	AlterID   int64
+	DeletedAt pgtype.Timestamptz
+}
+
+type TallySync struct {
+	ID         int64
+	FirmID     int64
+	CompanyID  int64
+	Fy         string
+	Kind       string
+	Status     string
+	Error      string
+	AlterMark  int64
+	Added      int32
+	Changed    int32
+	Deleted    int32
+	StartedBy  pgtype.Int8
+	StartedAt  pgtype.Timestamptz
+	FinishedAt pgtype.Timestamptz
 }
 
 type Threshold struct {

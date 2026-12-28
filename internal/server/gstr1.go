@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -27,34 +26,6 @@ func (h handlers) listCompanies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, list)
-}
-
-func (h handlers) tallyPull(w http.ResponseWriter, r *http.Request) {
-	id, ok := companyID(w, r)
-	if !ok {
-		return
-	}
-	var body struct{ From, To string }
-	if !readJSON(w, r, &body) {
-		return
-	}
-	from, err1 := time.Parse(time.DateOnly, body.From)
-	to, err2 := time.Parse(time.DateOnly, body.To)
-	if err1 != nil || err2 != nil || to.Before(from) {
-		http.Error(w, "from and to must be dates as YYYY-MM-DD, from not after to", http.StatusBadRequest)
-		return
-	}
-	res, err := h.Tally.Pull(r.Context(), auth.UserFrom(r.Context()), id, from, to)
-	if errors.Is(err, companies.ErrNotFound) {
-		http.NotFound(w, r)
-		return
-	}
-	if err != nil {
-		// Tally errors are about reaching Tally or its reply; they hold no client data.
-		http.Error(w, err.Error(), http.StatusBadGateway)
-		return
-	}
-	writeJSON(w, res)
 }
 
 func (h handlers) uploadFiled(w http.ResponseWriter, r *http.Request) {
@@ -117,7 +88,7 @@ func reconError(w http.ResponseWriter, r *http.Request, err error) {
 		http.NotFound(w, r)
 	case errors.Is(err, recon.ErrInvalidFile), errors.Is(err, recon.ErrGSTINNotCompanys), errors.Is(err, recon.ErrBadPeriod):
 		http.Error(w, msg, http.StatusBadRequest)
-	case errors.Is(err, recon.ErrNoFiledReturn), errors.Is(err, recon.ErrNoPull):
+	case errors.Is(err, recon.ErrNoFiledReturn), errors.Is(err, recon.ErrNoBooks):
 		http.Error(w, msg, http.StatusConflict)
 	default:
 		serverError(w, r, "reconcile", err)

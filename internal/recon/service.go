@@ -19,6 +19,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 )
 
 var (
@@ -26,7 +27,7 @@ var (
 	ErrGSTINNotCompanys = errors.New("recon: the GSTIN is not one of this company's")
 	ErrBadPeriod        = errors.New("recon: the period must be YYYY-MM")
 	ErrNoFiledReturn    = errors.New("recon: no filed GSTR-1 has been uploaded for this GSTIN and month")
-	ErrNoPull           = errors.New("recon: no Tally pull covers this month; pull from Tally first")
+	ErrNoBooks          = errors.New("recon: this month's financial year has not been synced from Tally; sync it on the Books tab first")
 	ErrNoRun            = errors.New("recon: no reconciliation has been run for this company")
 )
 
@@ -84,7 +85,7 @@ type RunResult struct {
 	Notes       int   `json:"notes"`
 }
 
-// Run reconciles the books (the latest Tally pull covering the month) against the latest
+// Run reconciles the books (as of the latest Tally sync of the month's year) against the latest
 // uploaded GSTR-1 for the GSTIN and month, and stores the findings.
 // [ASSUMPTION] one Tally company holds the books of one GSTIN, so all pulled vouchers count.
 func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, gstin, period string) (RunResult, error) {
@@ -108,30 +109,16 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, gstin, 
 	if err != nil {
 		return RunResult{}, err
 	}
-	pullID, err := q.LatestPullCovering(ctx, dbgen.LatestPullCoveringParams{
-		CompanyID: companyID, PeriodStart: pgDate(start), PeriodEnd: pgDate(end)})
+	syncID, err := q.LatestSyncOfYear(ctx, dbgen.LatestSyncOfYearParams{CompanyID: companyID, Fy: tally.FYOf(start).String()})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return RunResult{}, ErrNoPull
+		return RunResult{}, ErrNoBooks
 	}
 	if err != nil {
 		return RunResult{}, err
 	}
-
-	rows, err := q.VoucherLinesInPeriod(ctx, dbgen.VoucherLinesInPeriodParams{
-		PullID: pullID, PeriodStart: pgDate(start), PeriodEnd: pgDate(end)})
+	vouchers, err := salesInPeriod(ctx, q, companyID, start, end)
 	if err != nil {
 		return RunResult{}, err
-	}
-	var vouchers []gstr1.BookVoucher
-	var lastID int64
-	for _, r := range rows {
-		if r.VoucherID != lastID {
-			vouchers = append(vouchers, gstr1.BookVoucher{Number: r.VoucherNumber, Date: r.VoucherDate.Time,
-				PartyGSTIN: r.PartyGstin, POS: r.PlaceOfSupply})
-			lastID = r.VoucherID
-		}
-		v := &vouchers[len(vouchers)-1]
-		v.Lines = append(v.Lines, gstr1.BookLine{Kind: r.Kind, RateBP: int64(r.RateBp), Amount: money.Paise(r.AmountPaise)})
 	}
 
 	filed, err := gstr1.ParseFiled(filedRow.Raw)
@@ -144,7 +131,7 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, gstin, 
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		run, err := q.CreateReconRun(ctx, dbgen.CreateReconRunParams{FirmID: u.FirmID, CompanyID: companyID,
-			Gstin: gstin, Period: period, PullID: pullID, FiledReturnID: filedRow.ID, RanBy: u.ID})
+			Gstin: gstin, Period: period, SyncID: pgtype.Int8{Int64: syncID, Valid: true}, FiledReturnID: filedRow.ID, RanBy: u.ID})
 		if err != nil {
 			return err
 		}
@@ -163,7 +150,7 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, gstin, 
 		}
 		return audit.Record(ctx, tx, audit.Entry{FirmID: u.FirmID, UserID: u.ID, Entity: "recon_run",
 			EntityID: strconv.FormatInt(run.ID, 10), Action: "run", New: map[string]any{
-				"companyId": companyID, "gstin": gstin, "period": period, "pullId": pullID,
+				"companyId": companyID, "gstin": gstin, "period": period, "syncId": syncID,
 				"filedReturnId": filedRow.ID, "differences": res.Differences, "notes": res.Notes,
 			}})
 	})
@@ -264,4 +251,86 @@ func fromPgInt(v pgtype.Int8) *int64 {
 		return nil
 	}
 	return &v.Int64
+}
+
+// salesInPeriod reads the month's sales vouchers from the books for GSTR-1. A line's kind comes
+// from its ledger's category. A sales line carries its GST rate: the sales ledger's own, as
+// dated in Tally, else the single rate of the stock items booked to it. "needs CA check".
+func salesInPeriod(ctx context.Context, q *dbgen.Queries, companyID int64, start, end time.Time) ([]gstr1.BookVoucher, error) {
+	ps, pe := pgDate(start), pgDate(end)
+	rateRows, err := q.CompanyGSTRates(ctx, companyID)
+	if err != nil {
+		return nil, err
+	}
+	type dated struct {
+		from time.Time
+		bp   int64
+	}
+	rates := map[string][]dated{}
+	for _, r := range rateRows {
+		rates[r.MasterGuid] = append(rates[r.MasterGuid], dated{r.ApplicableFrom.Time, int64(r.IgstBp)})
+	}
+	rateOn := func(guid string, d time.Time) int64 {
+		var bp int64
+		for _, r := range rates[guid] { // in date order
+			if !r.from.After(d) {
+				bp = r.bp
+			}
+		}
+		return bp
+	}
+	itemRows, err := q.SalesItemsInPeriod(ctx, dbgen.SalesItemsInPeriodParams{CompanyID: companyID, PeriodStart: ps, PeriodEnd: pe})
+	if err != nil {
+		return nil, err
+	}
+	items := map[int64]map[string][]string{} // voucher, ledger: stock item GUIDs
+	for _, it := range itemRows {
+		if items[it.VoucherID] == nil {
+			items[it.VoucherID] = map[string][]string{}
+		}
+		items[it.VoucherID][it.LedgerName] = append(items[it.VoucherID][it.LedgerName], it.ItemGuid)
+	}
+	rows, err := q.SalesLinesInPeriod(ctx, dbgen.SalesLinesInPeriodParams{CompanyID: companyID, PeriodStart: ps, PeriodEnd: pe})
+	if err != nil {
+		return nil, err
+	}
+	kinds := map[string]string{"sales": "sales", "gst_igst": "igst", "gst_cgst": "cgst", "gst_sgst": "sgst", "gst_cess": "cess"}
+	var vouchers []gstr1.BookVoucher
+	var lastID int64
+	for _, r := range rows {
+		if r.VoucherID != lastID {
+			vouchers = append(vouchers, gstr1.BookVoucher{Number: r.VoucherNumber, Date: r.VoucherDate.Time,
+				PartyGSTIN: r.PartyGstin, POS: r.PlaceOfSupply})
+			lastID = r.VoucherID
+		}
+		v := &vouchers[len(vouchers)-1]
+		line := gstr1.BookLine{Kind: "other", Amount: money.Paise(r.AmountPaise)}
+		if k, ok := kinds[r.Category]; ok {
+			line.Kind = k
+		}
+		if r.LedgerName == r.PartyName {
+			line.Kind = "party"
+		}
+		if line.Kind == "sales" {
+			line.RateBP = rateOn(r.LedgerGuid, v.Date)
+			if line.RateBP == 0 {
+				line.RateBP = singleRate(items[r.VoucherID][r.LedgerName], func(g string) int64 { return rateOn(g, v.Date) })
+			}
+		}
+		v.Lines = append(v.Lines, line)
+	}
+	return vouchers, nil
+}
+
+// singleRate is the rate all the items share, or 0 when they have none or several.
+func singleRate(guids []string, rate func(string) int64) int64 {
+	var bp int64
+	for _, g := range guids {
+		r := rate(g)
+		if r == 0 || (bp != 0 && r != bp) {
+			return 0
+		}
+		bp = r
+	}
+	return bp
 }

@@ -1,7 +1,14 @@
 // Package tally reads books from TallyPrime's built-in HTTP server (plan 2.1, 2.2).
 //
-// The request and reply formats here were written from Tally's documented XML export and
-// have not yet been checked against a real TallyPrime: "needs real-Tally check".
+// The request and reply formats were checked against TallyPrime 7.2 with the invented test
+// company; the replies in testdata were recorded from it with tools/tallyrecord. What was
+// learnt there:
+//   - Tally writes some built-in values with a control character, &#4; ("&#4; Primary",
+//     "&#4; Not Applicable"), which XML does not allow. It is removed before reading.
+//   - Collections ignore SVFROMDATE and SVTODATE, so dates are filtered with a formula.
+//   - In Educational Mode, $$Date reads only the 1st, 2nd and 31st of a month, so every date
+//     limit is the 1st of a month: from the 1st of one month to before the 1st of another.
+//   - ALLLEDGERENTRIES.LIST holds every ledger line of a voucher, item invoices included.
 package tally
 
 import (
@@ -12,152 +19,73 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
 )
 
-// Client talks to one TallyPrime HTTP server (default port 9000). Tally must be open with the
-// company loaded; requests go to the company that is currently active in Tally.
+// ErrUnreachable is returned when Tally does not answer.
+var ErrUnreachable = errors.New("tally: TallyPrime is not reachable; open it with its HTTP server on")
+
+// Client talks to one TallyPrime HTTP server (default port 9000).
 type Client struct {
 	url  string
 	http *http.Client
 }
 
 func NewClient(url string) *Client {
-	return &Client{url: url, http: &http.Client{Timeout: 2 * time.Minute}}
+	return NewClientWithHTTP(url, &http.Client{Timeout: 5 * time.Minute})
 }
 
-// Ledger is a Tally ledger master.
-type Ledger struct {
-	Name         string
-	PrimaryGroup string // e.g. "Sales Accounts", "Duties & Taxes", "Sundry Debtors"
-	DutyHead     string // GST duty head of a tax ledger: "IGST", "CGST", "SGST/UTGST" or "Cess"
-	RateBP       int64  // the ledger's own rate in basis points (CGST 9% = 900); 0 when none
-	PartyGSTIN   string
-	StateName    string
+// NewClientWithHTTP is NewClient with its own HTTP client, such as one that records replies.
+func NewClientWithHTTP(url string, hc *http.Client) *Client {
+	return &Client{url: url, http: hc}
 }
 
-// Voucher is a Tally voucher with its ledger lines.
-type Voucher struct {
-	GUID          string
-	Type          string
-	Number        string
-	Date          time.Time
-	PartyName     string
-	PartyGSTIN    string
-	PlaceOfSupply string // state name as Tally gives it
-	Cancelled     bool
-	Lines         []Line
+var requestID = regexp.MustCompile(`<ID>([^<]*)</ID>`)
+
+// RecordingName is the file a reply to the request is recorded in, named from its ID:
+// "CA Vouchers 20260401 20260501 after 0" is "ca-vouchers-20260401-20260501-after-0.xml".
+func RecordingName(request []byte) (string, bool) {
+	m := requestID.FindSubmatch(request)
+	if m == nil {
+		return "", false
+	}
+	return strings.ToLower(strings.ReplaceAll(string(m[1]), " ", "-")) + ".xml", true
 }
 
-// Line is one ledger entry. Debits are negative and credits positive, as Tally signs them.
-type Line struct {
-	Ledger string
-	Amount money.Paise
+// request builds a collection export. company is the Tally company to read ("" for the list of
+// companies); filter is a TDL formula, or "". The id names the request in recordings, so it
+// must say everything that changes the reply.
+func request(id, company, typ string, fetch []string, compute, filter string) string {
+	var b strings.Builder
+	b.WriteString(`<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST>`)
+	b.WriteString(`<TYPE>Collection</TYPE><ID>` + esc(id) + `</ID></HEADER><BODY><DESC><STATICVARIABLES>`)
+	b.WriteString(`<SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>`)
+	if company != "" {
+		b.WriteString(`<SVCURRENTCOMPANY>` + esc(company) + `</SVCURRENTCOMPANY>`)
+	}
+	b.WriteString(`</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="` + esc(id) + `" ISMODIFY="No">`)
+	b.WriteString(`<TYPE>` + typ + `</TYPE><FETCH>` + strings.Join(fetch, ", ") + `</FETCH>`)
+	if compute != "" {
+		b.WriteString(`<COMPUTE>` + compute + `</COMPUTE>`)
+	}
+	if filter != "" {
+		b.WriteString(`<FILTER>CAFilter</FILTER></COLLECTION><SYSTEM TYPE="Formulae" NAME="CAFilter">` + esc(filter) + `</SYSTEM>`)
+	} else {
+		b.WriteString(`</COLLECTION>`)
+	}
+	b.WriteString(`</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`)
+	return b.String()
 }
 
-const ledgersRequest = `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST>` +
-	`<TYPE>Collection</TYPE><ID>CALedgers</ID></HEADER><BODY><DESC><STATICVARIABLES>` +
-	`<SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES><TDL><TDLMESSAGE>` +
-	`<COLLECTION NAME="CALedgers" ISMODIFY="No"><TYPE>Ledger</TYPE>` +
-	`<FETCH>Name, Parent, GSTDutyHead, RateOfTaxCalculation, PartyGSTIN, LedStateName</FETCH>` +
-	`<COMPUTE>PrimaryGroup: $_PrimaryGroup</COMPUTE></COLLECTION>` +
-	`</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`
-
-const vouchersRequest = `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST>` +
-	`<TYPE>Collection</TYPE><ID>CASalesVouchers</ID></HEADER><BODY><DESC><STATICVARIABLES>` +
-	`<SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT><SVFROMDATE>%s</SVFROMDATE><SVTODATE>%s</SVTODATE>` +
-	`</STATICVARIABLES><TDL><TDLMESSAGE>` +
-	`<COLLECTION NAME="CASalesVouchers" ISMODIFY="No"><TYPE>Voucher</TYPE>` +
-	`<FETCH>GUID, Date, VoucherTypeName, VoucherNumber, PartyLedgerName, PartyGSTIN, PlaceOfSupply, ` +
-	`IsCancelled, AllLedgerEntries.LedgerName, AllLedgerEntries.Amount</FETCH>` +
-	`<FILTER>CAIsSales</FILTER></COLLECTION>` +
-	`<SYSTEM TYPE="Formulae" NAME="CAIsSales">$$IsSales:$VoucherTypeName</SYSTEM>` +
-	`</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`
-
-// Ledgers returns every ledger master of the active company.
-func (c *Client) Ledgers(ctx context.Context) ([]Ledger, error) {
-	var reply struct {
-		envelopeStatus
-		Ledgers []struct {
-			Name         string `xml:"NAME,attr"`
-			PrimaryGroup string `xml:"PRIMARYGROUP"`
-			DutyHead     string `xml:"GSTDUTYHEAD"`
-			Rate         string `xml:"RATEOFTAXCALCULATION"`
-			PartyGSTIN   string `xml:"PARTYGSTIN"`
-			StateName    string `xml:"LEDSTATENAME"`
-		} `xml:"BODY>DATA>COLLECTION>LEDGER"`
-	}
-	if err := c.export(ctx, ledgersRequest, &reply); err != nil {
-		return nil, err
-	}
-	out := make([]Ledger, 0, len(reply.Ledgers))
-	for _, l := range reply.Ledgers {
-		var rate money.Paise
-		if r := strings.TrimSpace(l.Rate); r != "" {
-			var err error
-			// A rate has at most two decimals, like an amount, so money.Parse gives basis points.
-			if rate, err = money.Parse(r); err != nil {
-				return nil, fmt.Errorf("tally: ledger %q has rate %q: %w", l.Name, l.Rate, err)
-			}
-		}
-		out = append(out, Ledger{
-			Name: l.Name, PrimaryGroup: strings.TrimSpace(l.PrimaryGroup), DutyHead: strings.TrimSpace(l.DutyHead),
-			RateBP: int64(rate), PartyGSTIN: strings.ToUpper(strings.TrimSpace(l.PartyGSTIN)),
-			StateName: strings.TrimSpace(l.StateName),
-		})
-	}
-	return out, nil
-}
-
-// SalesVouchers returns the sales vouchers dated from..to (inclusive), cancelled ones included.
-func (c *Client) SalesVouchers(ctx context.Context, from, to time.Time) ([]Voucher, error) {
-	var reply struct {
-		envelopeStatus
-		Vouchers []struct {
-			GUID          string `xml:"GUID"`
-			Date          string `xml:"DATE"`
-			Type          string `xml:"VOUCHERTYPENAME"`
-			Number        string `xml:"VOUCHERNUMBER"`
-			PartyName     string `xml:"PARTYLEDGERNAME"`
-			PartyGSTIN    string `xml:"PARTYGSTIN"`
-			PlaceOfSupply string `xml:"PLACEOFSUPPLY"`
-			Cancelled     string `xml:"ISCANCELLED"`
-			Lines         []struct {
-				Ledger string `xml:"LEDGERNAME"`
-				Amount string `xml:"AMOUNT"`
-			} `xml:"ALLLEDGERENTRIES.LIST"`
-		} `xml:"BODY>DATA>COLLECTION>VOUCHER"`
-	}
-	req := fmt.Sprintf(vouchersRequest, from.Format("20060102"), to.Format("20060102"))
-	if err := c.export(ctx, req, &reply); err != nil {
-		return nil, err
-	}
-	out := make([]Voucher, 0, len(reply.Vouchers))
-	for _, v := range reply.Vouchers {
-		d, err := time.Parse("20060102", strings.TrimSpace(v.Date))
-		if err != nil {
-			return nil, fmt.Errorf("tally: voucher %q has date %q", v.Number, v.Date)
-		}
-		vch := Voucher{
-			GUID: strings.TrimSpace(v.GUID), Type: strings.TrimSpace(v.Type), Number: strings.TrimSpace(v.Number),
-			Date: d, PartyName: strings.TrimSpace(v.PartyName),
-			PartyGSTIN:    strings.ToUpper(strings.TrimSpace(v.PartyGSTIN)),
-			PlaceOfSupply: strings.TrimSpace(v.PlaceOfSupply),
-			Cancelled:     strings.EqualFold(strings.TrimSpace(v.Cancelled), "Yes"),
-		}
-		for _, l := range v.Lines {
-			amt, err := money.Parse(l.Amount)
-			if err != nil {
-				return nil, fmt.Errorf("tally: voucher %q, ledger %q has amount %q", v.Number, l.Ledger, l.Amount)
-			}
-			vch.Lines = append(vch.Lines, Line{Ledger: strings.TrimSpace(l.Ledger), Amount: amt})
-		}
-		out = append(out, vch)
-	}
-	return out, nil
+func esc(s string) string {
+	var b bytes.Buffer
+	_ = xml.EscapeText(&b, []byte(s))
+	return b.String()
 }
 
 // envelopeStatus holds the parts of every Tally reply that report failure.
@@ -184,7 +112,10 @@ func (c *Client) export(ctx context.Context, body string, reply interface{ err()
 	req.Header.Set("Content-Type", "text/xml")
 	res, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("tally: cannot reach %s; is TallyPrime open with its HTTP server on? %w", c.url, err)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("%w (%s)", ErrUnreachable, c.url)
 	}
 	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(res.Body)
@@ -194,8 +125,76 @@ func (c *Client) export(ctx context.Context, body string, reply interface{ err()
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("tally: HTTP %d", res.StatusCode)
 	}
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(reply); err != nil {
+	if err := xml.NewDecoder(bytes.NewReader(clean(data))).Decode(reply); err != nil {
 		return fmt.Errorf("tally: reply is not the expected XML: %w", err)
 	}
 	return reply.err()
+}
+
+// badRef matches a character reference to a control character XML 1.0 does not allow.
+var badRef = regexp.MustCompile(`&#(0*([0-8]|1[124-9]|2[0-9]|3[01])|x0*([0-8bBcCeEfF]|1[0-9a-fA-F]));`)
+
+// clean removes the control characters Tally writes, as references or raw bytes.
+func clean(data []byte) []byte {
+	data = badRef.ReplaceAll(data, nil)
+	return bytes.Map(func(r rune) rune {
+		if r < 0x20 && r != '\t' && r != '\n' && r != '\r' {
+			return -1
+		}
+		return r
+	}, data)
+}
+
+// text trims a value; Tally pads numbers with a space.
+func text(s string) string { return strings.TrimSpace(s) }
+
+// parent turns Tally's "Primary" (the top of the tree) into "".
+func parent(s string) string {
+	if s = text(s); s == "Primary" {
+		return ""
+	}
+	return s
+}
+
+func yes(s string) bool { return strings.EqualFold(text(s), "Yes") }
+
+func number(s string) (int64, error) {
+	if s = text(s); s == "" {
+		return 0, nil
+	}
+	return strconv.ParseInt(s, 10, 64)
+}
+
+// date reads Tally's YYYYMMDD; an empty value is the zero time.
+func date(s string) (time.Time, error) {
+	if s = text(s); s == "" {
+		return time.Time{}, nil
+	}
+	return time.Parse("20060102", s)
+}
+
+func amount(s string) (money.Paise, error) {
+	if s = text(s); s == "" {
+		return 0, nil
+	}
+	return money.Parse(s)
+}
+
+// basisPoints reads a percentage such as "18" or "0.25" as basis points (1800, 25).
+func basisPoints(s string) (int64, error) {
+	p, err := amount(s) // a rate has at most two decimals, like an amount
+	return int64(p), err
+}
+
+// tallyDate writes a date for a $$Date formula.
+func tallyDate(t time.Time) string { return t.Format("20060102") }
+
+// monthStart is the first of t's month: the only kind of date limit Tally reads everywhere.
+func monthStart(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+// inRange is a formula for from <= $Date < to; both must be the 1st of a month.
+func inRange(from, to time.Time) string {
+	return fmt.Sprintf(`NOT $Date < $$Date:"%s" AND $Date < $$Date:"%s"`, tallyDate(from), tallyDate(to))
 }

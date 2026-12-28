@@ -71,3 +71,27 @@ func TestFromBooksLeavesUnclearRatesUncompared(t *testing.T) {
 		}
 	}
 }
+
+// TallyPrime 7.2 keeps the rate on the sales ledger (or stock item) and leaves the tax
+// ledgers' own rate at 0, as in the recorded test company.
+func TestFromBooksUsesTheSalesLineRate(t *testing.T) {
+	r := FromBooks([]BookVoucher{
+		{Number: "3", Date: day(1), POS: "27", Lines: []BookLine{
+			{Kind: "party", Amount: -525000}, {Kind: "sales", RateBP: 500, Amount: 500000},
+			{Kind: "cgst", Amount: 12500}, {Kind: "sgst", Amount: 12500}}},
+		{Number: "TWO-RATES", Date: day(2), POS: "27", Lines: []BookLine{
+			{Kind: "sales", RateBP: 500, Amount: 100000}, {Kind: "sales", RateBP: 1800, Amount: 100000},
+			{Kind: "cgst", Amount: 11500}, {Kind: "sgst", Amount: 11500}}},
+		{Number: "ZERO-TAX-RATE", Date: day(3), POS: "27", Lines: []BookLine{
+			{Kind: "sales", Amount: 100000}, {Kind: "igst", Amount: 18000}}},
+	})
+	if a := r.Unreg[UnregKey{POS: "27", RateBP: 500}]; a == nil || *a != (Amounts{Taxable: 500000, CGST: 12500, SGST: 12500}) {
+		t.Errorf("unregistered 27 @ 5%% = %+v", a)
+	}
+	if len(r.Unreg) != 1 {
+		t.Errorf("unregistered = %+v, want only voucher 3", r.Unreg)
+	}
+	if len(r.Notes) != 2 || !strings.Contains(r.Notes[0], "TWO-RATES") || !strings.Contains(r.Notes[1], "ZERO-TAX-RATE") {
+		t.Errorf("notes = %q, want the two-rate and the no-rate vouchers", r.Notes)
+	}
+}

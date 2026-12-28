@@ -36,3 +36,23 @@ export async function saveAnswers(page: Page) {
   await expect(page.getByText('unsaved answer')).toHaveCount(0)
   await expect(page.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible()
 }
+
+// syncBooks opens the company's Books tab, links the fake Tally's company if it is not linked
+// yet, and runs a full sync of 2026-27 if that year has not been synced.
+export async function syncBooks(page: Page) {
+  await page.getByRole('tab', { name: 'Books' }).click()
+  const connect = page.getByRole('button', { name: 'Find companies open in Tally' })
+  const linked = page.getByText('Linked to Test Softworks Pvt Ltd')
+  await expect(connect.or(linked)).toBeVisible()
+  if (await connect.isVisible()) {
+    await connect.click()
+    await page.getByLabel('Test Softworks Pvt Ltd').check()
+    await page.getByRole('button', { name: 'Link this company' }).click()
+    await expect(linked).toBeVisible()
+  }
+  const notSynced = page.getByText('2026-27 has not been synced yet.')
+  if (await notSynced.isVisible()) {
+    await page.getByRole('button', { name: 'Full sync' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Synced 2026-27' })).toBeVisible()
+  }
+}

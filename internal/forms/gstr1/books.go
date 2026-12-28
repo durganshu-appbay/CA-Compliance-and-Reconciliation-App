@@ -17,7 +17,9 @@ type BookVoucher struct {
 }
 
 // BookLine is a voucher line: kind is sales, igst, cgst, sgst, cess, party or other.
-// RateBP is a tax ledger's own rate (CGST 9% = 900). Credits are positive.
+// RateBP is the GST rate in basis points (18% = 1800): on a sales line, the rate Tally holds
+// for the sales ledger or its stock items; on a tax line, the tax ledger's own rate, which
+// TallyPrime 7.2 leaves at 0. Credits are positive.
 type BookLine struct {
 	Kind   string
 	RateBP int64
@@ -27,19 +29,23 @@ type BookLine struct {
 // FromBooks builds this slice's GSTR-1 sections from the books. "needs CA check":
 //   - a voucher with a customer GSTIN is a B2B invoice; its value is the party line;
 //   - any other voucher is a sale to an unregistered customer, grouped by place of supply and
-//     GST rate. The rate is the IGST ledger's rate, or the CGST plus SGST ledgers' rates. A
-//     voucher with no clear single rate, or no place of supply, is not guessed: it becomes a note.
+//     GST rate. The rate is the sales lines' rate; when they have none, the IGST ledger's rate,
+//     or the CGST plus SGST ledgers' rates. A voucher with no clear single rate, or no place of
+//     supply, is not guessed: it becomes a note.
 func FromBooks(vouchers []BookVoucher) Return {
 	r := newReturn()
 	r.UnregSources = map[UnregKey][]string{}
 	for _, v := range vouchers {
 		var a Amounts
 		var value money.Paise
-		var igst, cgst, sgst []int64
+		var sales, igst, cgst, sgst []int64
 		for _, l := range v.Lines {
 			switch l.Kind {
 			case "sales":
 				a.Taxable += l.Amount
+				if l.RateBP != 0 {
+					sales = addRate(sales, l.RateBP)
+				}
 			case "igst":
 				a.IGST += l.Amount
 				igst = addRate(igst, l.RateBP)
@@ -65,11 +71,16 @@ func FromBooks(vouchers []BookVoucher) Return {
 
 		var rate int64
 		switch {
+		case len(sales) == 1:
+			rate = sales[0]
+		case len(sales) > 1:
+			rate = 0
 		case len(igst) == 1 && len(cgst) == 0 && len(sgst) == 0:
 			rate = igst[0]
 		case len(igst) == 0 && len(cgst) == 1 && len(sgst) == 1:
 			rate = cgst[0] + sgst[0]
-		default:
+		}
+		if rate == 0 {
 			r.Notes = append(r.Notes, source+" (unregistered customer) has no single GST rate, so it was not compared. Check it by hand.")
 			continue
 		}
