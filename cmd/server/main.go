@@ -23,7 +23,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/kardianos/service"
+	"github.com/riverqueue/river"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
@@ -148,8 +150,9 @@ func createCompany(ctx context.Context, cfg config.Config, args []string) error 
 
 // program runs the HTTP server under kardianos/service, which handles both console and Windows service runs.
 type program struct {
-	cfg  config.Config
-	http *http.Server
+	cfg   config.Config
+	http  *http.Server
+	river *river.Client[pgx.Tx] // nil unless CA_TALLY_SYNC_EVERY is set
 }
 
 func newService(cfg config.Config) (service.Service, error) {
@@ -183,10 +186,20 @@ func (p *program) Start(service.Service) error {
 	if err != nil {
 		return err
 	}
+	tallySvc := tally.NewService(pool, tally.NewClient(p.cfg.TallyURL))
+	if p.cfg.TallySyncEvery > 0 {
+		if p.river, err = tally.NewScheduler(pool, tallySvc, p.cfg.TallySyncEvery); err != nil {
+			return err
+		}
+		if err := p.river.Start(ctx); err != nil {
+			return err
+		}
+		slog.Info("scheduled tally sync on", "every", p.cfg.TallySyncEvery)
+	}
 	svc := server.Services{
 		Auth:       auth.NewService(pool, p.cfg.SessionTTL),
 		Companies:  companies.NewService(pool),
-		Tally:      tally.NewService(pool, tally.NewClient(p.cfg.TallyURL)),
+		Tally:      tallySvc,
 		Recon:      recon.NewService(pool),
 		Onboarding: onboarding.NewService(pool),
 		Documents:  documents.NewService(pool, store),
@@ -209,5 +222,10 @@ func (p *program) Start(service.Service) error {
 func (p *program) Stop(service.Service) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	if p.river != nil {
+		if err := p.river.Stop(ctx); err != nil {
+			slog.Error("stop scheduled sync", "err", err)
+		}
+	}
 	return p.http.Shutdown(ctx)
 }

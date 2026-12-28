@@ -11,6 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const companyGSTRates = `-- name: CompanyGSTRates :many
+SELECT master_guid, applicable_from, igst_bp FROM tally_gst_rates WHERE company_id = $1
+ORDER BY master_guid, applicable_from
+`
+
+type CompanyGSTRatesRow struct {
+	MasterGuid     string
+	ApplicableFrom pgtype.Date
+	IgstBp         int32
+}
+
+func (q *Queries) CompanyGSTRates(ctx context.Context, companyID int64) ([]CompanyGSTRatesRow, error) {
+	rows, err := q.db.Query(ctx, companyGSTRates, companyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompanyGSTRatesRow
+	for rows.Next() {
+		var i CompanyGSTRatesRow
+		if err := rows.Scan(&i.MasterGuid, &i.ApplicableFrom, &i.IgstBp); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companyHasGSTIN = `-- name: CompanyHasGSTIN :one
 SELECT EXISTS (
     SELECT 1 FROM company_gstins g
@@ -99,7 +130,7 @@ func (q *Queries) CreateFinding(ctx context.Context, arg CreateFindingParams) er
 }
 
 const createReconRun = `-- name: CreateReconRun :one
-INSERT INTO recon_runs (firm_id, company_id, gstin, period, pull_id, filed_return_id, ran_by)
+INSERT INTO recon_runs (firm_id, company_id, gstin, period, sync_id, filed_return_id, ran_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id, ran_at
 `
@@ -109,7 +140,7 @@ type CreateReconRunParams struct {
 	CompanyID     int64
 	Gstin         string
 	Period        string
-	PullID        int64
+	SyncID        pgtype.Int8
 	FiledReturnID int64
 	RanBy         int64
 }
@@ -125,7 +156,7 @@ func (q *Queries) CreateReconRun(ctx context.Context, arg CreateReconRunParams) 
 		arg.CompanyID,
 		arg.Gstin,
 		arg.Period,
-		arg.PullID,
+		arg.SyncID,
 		arg.FiledReturnID,
 		arg.RanBy,
 	)
@@ -157,26 +188,6 @@ func (q *Queries) LatestFiledReturn(ctx context.Context, arg LatestFiledReturnPa
 	var i LatestFiledReturnRow
 	err := row.Scan(&i.ID, &i.Raw)
 	return i, err
-}
-
-const latestPullCovering = `-- name: LatestPullCovering :one
-SELECT id FROM tally_pulls
-WHERE company_id = $1 AND from_date <= $2::date AND to_date >= $3::date
-ORDER BY pulled_at DESC, id DESC
-LIMIT 1
-`
-
-type LatestPullCoveringParams struct {
-	CompanyID   int64
-	PeriodStart pgtype.Date
-	PeriodEnd   pgtype.Date
-}
-
-func (q *Queries) LatestPullCovering(ctx context.Context, arg LatestPullCoveringParams) (int64, error) {
-	row := q.db.QueryRow(ctx, latestPullCovering, arg.CompanyID, arg.PeriodStart, arg.PeriodEnd)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
 }
 
 const latestRun = `-- name: LatestRun :one
@@ -213,6 +224,27 @@ func (q *Queries) LatestRun(ctx context.Context, arg LatestRunParams) (LatestRun
 		&i.RanByName,
 	)
 	return i, err
+}
+
+const latestSyncOfYear = `-- name: LatestSyncOfYear :one
+SELECT s.id FROM tally_syncs s
+WHERE s.company_id = $1 AND s.fy = $2 AND s.status = 'ok'
+  AND EXISTS (SELECT 1 FROM tally_syncs f WHERE f.company_id = s.company_id AND f.fy = s.fy AND f.kind = 'full' AND f.status = 'ok')
+ORDER BY s.finished_at DESC, s.id DESC
+LIMIT 1
+`
+
+type LatestSyncOfYearParams struct {
+	CompanyID int64
+	Fy        string
+}
+
+// The last successful sync of a financial year, after a full sync of it.
+func (q *Queries) LatestSyncOfYear(ctx context.Context, arg LatestSyncOfYearParams) (int64, error) {
+	row := q.db.QueryRow(ctx, latestSyncOfYear, arg.CompanyID, arg.Fy)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const runFindings = `-- name: RunFindings :many
@@ -264,50 +296,107 @@ func (q *Queries) RunFindings(ctx context.Context, runID int64) ([]RunFindingsRo
 	return items, nil
 }
 
-const voucherLinesInPeriod = `-- name: VoucherLinesInPeriod :many
-SELECT v.id AS voucher_id, v.voucher_number, v.voucher_date, v.party_gstin, v.place_of_supply,
-       l.kind, l.rate_bp, l.amount_paise
-FROM vouchers v
-JOIN voucher_lines l ON l.voucher_id = v.id
-WHERE v.pull_id = $1 AND v.voucher_date BETWEEN $2::date AND $3::date
-ORDER BY v.voucher_date, v.voucher_number, v.id, l.id
+const salesItemsInPeriod = `-- name: SalesItemsInPeriod :many
+SELECT i.voucher_id, i.ledger_name, coalesce(s.guid, '')::text AS item_guid
+FROM book_items i
+JOIN book_vouchers v ON v.id = i.voucher_id
+LEFT JOIN tally_stock_items s ON s.company_id = v.company_id AND s.name = i.item_name AND s.deleted_at IS NULL
+WHERE v.company_id = $1 AND v.base_type = 'Sales' AND v.deleted_at IS NULL AND NOT v.cancelled AND NOT v.optional
+  AND v.voucher_date BETWEEN $2::date AND $3::date
 `
 
-type VoucherLinesInPeriodParams struct {
-	PullID      int64
+type SalesItemsInPeriodParams struct {
+	CompanyID   int64
 	PeriodStart pgtype.Date
 	PeriodEnd   pgtype.Date
 }
 
-type VoucherLinesInPeriodRow struct {
-	VoucherID     int64
-	VoucherNumber string
-	VoucherDate   pgtype.Date
-	PartyGstin    string
-	PlaceOfSupply string
-	Kind          string
-	RateBp        int32
-	AmountPaise   int64
+type SalesItemsInPeriodRow struct {
+	VoucherID  int64
+	LedgerName string
+	ItemGuid   string
 }
 
-func (q *Queries) VoucherLinesInPeriod(ctx context.Context, arg VoucherLinesInPeriodParams) ([]VoucherLinesInPeriodRow, error) {
-	rows, err := q.db.Query(ctx, voucherLinesInPeriod, arg.PullID, arg.PeriodStart, arg.PeriodEnd)
+// The stock items on those vouchers, with the ledger each is booked to.
+func (q *Queries) SalesItemsInPeriod(ctx context.Context, arg SalesItemsInPeriodParams) ([]SalesItemsInPeriodRow, error) {
+	rows, err := q.db.Query(ctx, salesItemsInPeriod, arg.CompanyID, arg.PeriodStart, arg.PeriodEnd)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []VoucherLinesInPeriodRow
+	var items []SalesItemsInPeriodRow
 	for rows.Next() {
-		var i VoucherLinesInPeriodRow
+		var i SalesItemsInPeriodRow
+		if err := rows.Scan(&i.VoucherID, &i.LedgerName, &i.ItemGuid); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const salesLinesInPeriod = `-- name: SalesLinesInPeriod :many
+SELECT v.id AS voucher_id, v.voucher_number, v.voucher_date, v.party_name, v.party_gstin, v.place_of_supply,
+       l.ledger_name, l.amount_paise, coalesce(tl.guid, '')::text AS ledger_guid,
+       coalesce(c.category, (SELECT r.category FROM ledger_category_rules r
+                             WHERE r.primary_group = tl.primary_group
+                               AND (r.tax_type IS NULL OR r.tax_type = tl.tax_type)
+                               AND (r.gst_duty_head IS NULL OR r.gst_duty_head = tl.gst_duty_head)
+                             ORDER BY (r.tax_type IS NOT NULL)::int + (r.gst_duty_head IS NOT NULL)::int DESC
+                             LIMIT 1), '')::text AS category
+FROM book_vouchers v
+JOIN book_lines l ON l.voucher_id = v.id
+LEFT JOIN tally_ledgers tl ON tl.company_id = v.company_id AND tl.name = l.ledger_name AND tl.deleted_at IS NULL
+LEFT JOIN ledger_category_choices c ON c.company_id = v.company_id AND c.ledger_guid = tl.guid
+WHERE v.company_id = $1 AND v.base_type = 'Sales' AND v.deleted_at IS NULL AND NOT v.cancelled AND NOT v.optional
+  AND v.voucher_date BETWEEN $2::date AND $3::date
+ORDER BY v.voucher_date, v.voucher_number, v.id, l.position
+`
+
+type SalesLinesInPeriodParams struct {
+	CompanyID   int64
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+}
+
+type SalesLinesInPeriodRow struct {
+	VoucherID     int64
+	VoucherNumber string
+	VoucherDate   pgtype.Date
+	PartyName     string
+	PartyGstin    string
+	PlaceOfSupply string
+	LedgerName    string
+	AmountPaise   int64
+	LedgerGuid    string
+	Category      string
+}
+
+// Lines of the sales vouchers that count in the books, with each ledger's category: a
+// person's choice, else the most specific rule.
+func (q *Queries) SalesLinesInPeriod(ctx context.Context, arg SalesLinesInPeriodParams) ([]SalesLinesInPeriodRow, error) {
+	rows, err := q.db.Query(ctx, salesLinesInPeriod, arg.CompanyID, arg.PeriodStart, arg.PeriodEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SalesLinesInPeriodRow
+	for rows.Next() {
+		var i SalesLinesInPeriodRow
 		if err := rows.Scan(
 			&i.VoucherID,
 			&i.VoucherNumber,
 			&i.VoucherDate,
+			&i.PartyName,
 			&i.PartyGstin,
 			&i.PlaceOfSupply,
-			&i.Kind,
-			&i.RateBp,
+			&i.LedgerName,
 			&i.AmountPaise,
+			&i.LedgerGuid,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}

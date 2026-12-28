@@ -1,0 +1,27 @@
+{
+  "gstin": "27AAACS1234Q1Z5",
+  "fp": "052026",
+  "b2b": [
+    {
+      "ctin": "27AABCL1111A1ZG",
+      "inv": [
+        {
+          "inum": "5", "idt": "01-05-2026", "val": 33040, "pos": "27", "rchrg": "N", "inv_typ": "R",
+          "itms": [{ "num": 1801, "itm_det": { "rt": 18, "txval": 28000, "camt": 2520, "samt": 2520, "csamt": 0 } }]
+        }
+      ]
+    },
+    {
+      "ctin": "29AAACT5678R1Z2",
+      "inv": [
+        {
+          "inum": "9", "idt": "31-05-2026", "val": 11800, "pos": "29", "rchrg": "N", "inv_typ": "R",
+          "itms": [{ "num": 1801, "itm_det": { "rt": 18, "txval": 10000, "iamt": 1800, "csamt": 0 } }]
+        }
+      ]
+    }
+  ],
+  "b2cs": [
+    { "sply_ty": "INTRA", "pos": "27", "typ": "OE", "rt": 18, "txval": 1000, "camt": 90, "samt": 90, "csamt": 0 }
+  ]
+}

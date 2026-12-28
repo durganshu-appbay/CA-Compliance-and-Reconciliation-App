@@ -86,9 +86,9 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 ## Layout
 
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
-`internal/server`, `internal/companies`, `internal/tally` (pull only), `internal/forms/gstr1`,
+`internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
 `internal/recon` (GSTR-1 only), `internal/onboarding` (questions), `internal/documents` (uploads),
-`tools/e2eserver`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
+`tools/e2eserver`, `tools/tallyrecord`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 
 ```
 cmd/server/           Go server (Windows service or Linux container)
@@ -97,6 +97,7 @@ internal/companies/   Client companies: create, details (plan 1.2), field checks
 internal/platform/dbgen/  sqlc output; do not edit by hand
 internal/tally/tallytest/ Fake TallyPrime replaying internal/tally/testdata (tests only)
 tools/e2eserver/      Throwaway database + fake Tally + app, for Playwright (development only)
+tools/tallyrecord/    Records TallyPrime's replies as test data; only the invented test company
 web/e2e/              Playwright tests
 cmd/tally-connector/  Small Windows service for web mode
 internal/platform/    Shared: database, auth, audit log, LLM client, money
@@ -119,14 +120,16 @@ docs/plan.md          The full plan
 Settings are environment variables: `CA_DATABASE_URL` (required; the `ca_server` login),
 `CA_MIGRATE_DATABASE_URL` (required; the table owner, used only for migrations), `CA_MODE`
 (`offline` or `web`, default `offline`), `CA_LISTEN_ADDR` (default `:8080`), `CA_SESSION_TTL`
-(default `12h`), `CA_TALLY_URL` (default `http://localhost:9000`), `CA_DOCUMENTS_DIR` (required by the
+(default `12h`), `CA_TALLY_URL` (default `http://localhost:9000`), `CA_TALLY_SYNC_EVERY` (optional,
+such as `6h`: a River job syncs every linked company's changes; off when unset), `CA_DOCUMENTS_DIR` (required by the
 server: an absolute folder outside the repo for uploaded documents; see `docs/documents.md`).
 Database tests need `CA_TEST_DATABASE_URL`: the owner role (CREATEDB, member of `ca_runtime`),
 connected to any database. Each test package creates and drops its own `ca_test_*` database and
 runs as `ca_runtime`, like the server. Tests fail, not skip, if it is unset.
 
 Database roles are created once per PostgreSQL install by `db/setup-roles.sql` (run as a
-superuser; see the file). Every migration that adds a table must grant it to `ca_runtime`;
+superuser; see the file). Every migration that adds a table must grant it to `ca_runtime`; River's tables are made by
+River's own migrator, run after goose, which grants them too;
 `audit_log` gets SELECT and INSERT only.
 
 On the developer PC these are set by `. $env:USERPROFILE\.ca-compliance-dev\env.ps1` (PowerShell).
@@ -143,6 +146,7 @@ That folder also holds the local PostgreSQL passwords; it is outside the repo.
 | Create a user | `go run ./cmd/server create-user -firm "Firm" -email a@b.test -name "Name" -role ca` (password on stdin) |
 | Create a company | `go run ./cmd/server create-company -firm "Firm" -name "X Pvt Ltd" -pan AAAAA9999A -gstin 27AAAAA9999A1Z5` |
 | Run server | `go run ./cmd/server` (serves `web/dist` as built at compile time) |
+| Record Tally test data | `go run ./tools/tallyrecord -state base` (TallyPrime open with only the invented test company; see `internal/tally/tallytest`) |
 | End-to-end tests | `npm run build`, then `npm run test:e2e` in `web/` (needs `CA_TEST_DATABASE_URL`; first time: `npx playwright install chromium`) |
 | Web dev server | `npm run dev` in `web/` (proxies `/api` to `:8080`) |
 | Web build / lint | `npm run build` / `npm run lint` in `web/` |

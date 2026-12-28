@@ -23,13 +23,14 @@ type Config struct {
 	MigrateDatabaseURL string // the table owner, used only to run migrations
 	ListenAddr         string
 	SessionTTL         time.Duration
-	SecureCookies      bool   // true in web mode, where HTTPS is terminated by the proxy
-	TallyURL           string // TallyPrime's HTTP server, reached directly in offline mode
-	DocumentsDir       string // where uploaded documents are kept; the server refuses to start without it
+	SecureCookies      bool          // true in web mode, where HTTPS is terminated by the proxy
+	TallyURL           string        // TallyPrime's HTTP server, reached directly in offline mode
+	DocumentsDir       string        // where uploaded documents are kept; the server refuses to start without it
+	TallySyncEvery     time.Duration // how often linked companies sync their changes; 0: never (the default)
 }
 
 // Load reads CA_MODE, CA_DATABASE_URL, CA_MIGRATE_DATABASE_URL, CA_LISTEN_ADDR, CA_SESSION_TTL
-// CA_TALLY_URL and CA_DOCUMENTS_DIR.
+// CA_TALLY_URL, CA_DOCUMENTS_DIR and CA_TALLY_SYNC_EVERY.
 func Load() (Config, error) { return load(os.Getenv) }
 
 func load(getenv func(string) string) (Config, error) {
@@ -55,6 +56,13 @@ func load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("CA_SESSION_TTL must be a positive duration such as 12h")
 	}
 	c.SessionTTL = ttl
+	if v := getenv("CA_TALLY_SYNC_EVERY"); v != "" {
+		every, err := time.ParseDuration(v)
+		if err != nil || every < time.Minute {
+			return Config{}, errors.New("CA_TALLY_SYNC_EVERY must be a duration of at least 1m, such as 6h")
+		}
+		c.TallySyncEvery = every
+	}
 	c.SecureCookies = c.Mode == ModeWeb
 	return c, nil
 }

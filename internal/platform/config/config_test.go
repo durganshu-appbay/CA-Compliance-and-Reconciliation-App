@@ -30,7 +30,7 @@ func TestLoadDefaults(t *testing.T) {
 	if c.TallyURL != "http://localhost:9000" {
 		t.Errorf("TallyURL = %q", c.TallyURL)
 	}
-	if c.Mode != ModeOffline || c.ListenAddr != ":8080" || c.SessionTTL != 12*time.Hour || c.SecureCookies {
+	if c.Mode != ModeOffline || c.ListenAddr != ":8080" || c.SessionTTL != 12*time.Hour || c.SecureCookies || c.TallySyncEvery != 0 {
 		t.Errorf("unexpected defaults: %+v", c)
 	}
 }
@@ -45,6 +45,13 @@ func TestLoadWebModeUsesSecureCookies(t *testing.T) {
 	}
 }
 
+func TestLoadTallySyncEvery(t *testing.T) {
+	c, err := load(env(map[string]string{"CA_TALLY_SYNC_EVERY": "6h"}))
+	if err != nil || c.TallySyncEvery != 6*time.Hour {
+		t.Errorf("got %v, %v; want 6h", c.TallySyncEvery, err)
+	}
+}
+
 func TestLoadRejects(t *testing.T) {
 	cases := map[string]map[string]string{
 		"missing database url": {"CA_DATABASE_URL": ""},
@@ -52,6 +59,8 @@ func TestLoadRejects(t *testing.T) {
 		"unknown mode":         {"CA_MODE": "cloud"},
 		"bad session ttl":      {"CA_SESSION_TTL": "forever"},
 		"zero session ttl":     {"CA_SESSION_TTL": "0s"},
+		"bad sync interval":    {"CA_TALLY_SYNC_EVERY": "daily"},
+		"too short a sync":     {"CA_TALLY_SYNC_EVERY": "30s"},
 	}
 	for name, m := range cases {
 		if _, err := load(env(m)); err == nil {

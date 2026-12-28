@@ -45,10 +45,14 @@ func setup(t *testing.T) env {
 	return env{pool: pool, user: u, co: c, recon: recon.NewService(pool), tally: tally.NewService(pool, tally.NewClient(fake.URL))}
 }
 
-func (e env) pullMonth(t *testing.T, year int, month time.Month) {
+// syncBooks links the recorded Tally test company and syncs 2026-27 (April and May hold vouchers).
+func (e env) syncBooks(t *testing.T) {
 	t.Helper()
-	from := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
-	if _, err := e.tally.Pull(context.Background(), e.user, e.co.ID, from, from.AddDate(0, 1, -1)); err != nil {
+	ctx := context.Background()
+	if _, err := e.tally.Link(ctx, e.user, e.co.ID, "6f6dba9d-b9fe-482f-b6bc-5e971f515371"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.tally.Sync(ctx, e.user, e.co.ID, "2026-27", tally.Full); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -80,12 +84,11 @@ func countDiffs(fs []recon.StoredFinding) (diffs, notes int) {
 func TestRunCleanAndPlantedMonths(t *testing.T) {
 	ctx := context.Background()
 	e := setup(t)
-	e.pullMonth(t, 2026, time.April)
-	e.pullMonth(t, 2026, time.May)
-	if fr := e.upload(t, "../forms/gstr1/testdata/filed-202604.json"); fr.GSTIN != gstin || fr.Period != "2026-04" {
+	e.syncBooks(t)
+	if fr := e.upload(t, "testdata/recorded-filed-202604.json"); fr.GSTIN != gstin || fr.Period != "2026-04" {
 		t.Errorf("uploaded %+v", fr)
 	}
-	e.upload(t, "testdata/filed-202605.json")
+	e.upload(t, "testdata/recorded-filed-202605.json")
 
 	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); err != nil {
 		t.Fatal(err)
@@ -108,12 +111,15 @@ func TestRunCleanAndPlantedMonths(t *testing.T) {
 	if mayRun.Period != "2026-05" || mayRun.RanBy != "Test Trainee" {
 		t.Errorf("latest run = %+v", mayRun.Run)
 	}
-	if diffs, _ := countDiffs(mayRun.Findings); diffs != 10 {
-		t.Errorf("May: %d differences, want 10", diffs)
+	// Planted: Sales 5 filed at Rs 28,000 not Rs 30,000 (taxable, CGST, SGST, value), Sales 6 not
+	// filed, invoice 9 filed but not in the books, an unregistered sale filed but not in the books,
+	// and the four month totals that follow from them.
+	if diffs, _ := countDiffs(mayRun.Findings); diffs != 11 {
+		t.Errorf("May: %d differences, want 11", diffs)
 	}
 	first := mayRun.Findings[0]
-	if first.Kind != recon.KindB2BDiffers || first.BooksPaise == nil || *first.BooksPaise != 8000000 ||
-		first.FiledPaise == nil || *first.FiledPaise != 7500000 || first.BooksSource != "Tally voucher INV-2605-002" {
+	if first.Kind != recon.KindB2BDiffers || first.BooksPaise == nil || *first.BooksPaise != 3000000 ||
+		first.FiledPaise == nil || *first.FiledPaise != 2800000 || first.BooksSource != "Tally voucher 5" {
 		t.Errorf("first finding = %+v", first)
 	}
 
@@ -123,15 +129,15 @@ func TestRunCleanAndPlantedMonths(t *testing.T) {
 	}
 }
 
-func TestRunNeedsAPullAndAFiledReturn(t *testing.T) {
+func TestRunNeedsSyncedBooksAndAFiledReturn(t *testing.T) {
 	ctx := context.Background()
 	e := setup(t)
 	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoFiledReturn) {
 		t.Errorf("no filed return: err = %v", err)
 	}
-	e.upload(t, "../forms/gstr1/testdata/filed-202604.json")
-	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoPull) {
-		t.Errorf("no pull: err = %v", err)
+	e.upload(t, "testdata/recorded-filed-202604.json")
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoBooks) {
+		t.Errorf("no synced books: err = %v", err)
 	}
 }
 
@@ -154,7 +160,7 @@ func TestOtherFirmCannotSeeOrRun(t *testing.T) {
 	if _, err := e.recon.Run(ctx, stranger, e.co.ID, gstin, "2026-04"); !errors.Is(err, companies.ErrNotFound) {
 		t.Errorf("Run err = %v, want ErrNotFound", err)
 	}
-	data, _ := os.ReadFile("../forms/gstr1/testdata/filed-202604.json")
+	data, _ := os.ReadFile("testdata/recorded-filed-202604.json")
 	if _, err := e.recon.UploadFiled(ctx, stranger, e.co.ID, data); !errors.Is(err, companies.ErrNotFound) {
 		t.Errorf("UploadFiled err = %v, want ErrNotFound", err)
 	}
