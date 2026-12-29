@@ -17,6 +17,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/gstr1"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
@@ -38,11 +39,12 @@ var (
 
 // Pairs that can be reconciled, and the form each one checks.
 var Pairs = map[string]string{
-	"gstr1":           "GSTR1",  // the books' sales against the filed GSTR-1
-	"gstr2b":          "GSTR2B", // the books' purchases against GSTR-2B
-	"gstr3b":          "GSTR3B", // the prepared GSTR-3B against the filed GSTR-3B
-	"prepared_gstr1":  "GSTR1",  // the prepared GSTR-1 against the books now
-	"prepared_gstr3b": "GSTR3B", // the prepared GSTR-3B against the books now
+	"gstr1":           "GSTR1",     // the books' sales against the filed GSTR-1
+	"gstr2b":          "GSTR2B",    // the books' purchases against GSTR-2B
+	"gstr3b":          "GSTR3B",    // the prepared GSTR-3B against the filed GSTR-3B
+	"prepared_gstr1":  "GSTR1",     // the prepared GSTR-1 against the books now
+	"prepared_gstr3b": "GSTR3B",    // the prepared GSTR-3B against the books now
+	"liability":       "LIABILITY", // tax due in the books against tax paid by the due date
 }
 
 // Service runs reconciliations and reads their findings. Filed returns are uploaded on the
@@ -111,6 +113,8 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, pair, g
 		findings, err = s.gstr2b(ctx, q, companyID, gstin, period, start, end, &r)
 	case "gstr3b":
 		findings, err = s.gstr3b(ctx, q, companyID, gstin, period, &r)
+	case "liability":
+		findings, err = shortfalls(ctx, q, companyID, start)
 	default:
 		findings, err = s.prepared(ctx, q, companyID, form, gstin, period, &r)
 	}
@@ -261,6 +265,37 @@ func (s *Service) prepared(ctx context.Context, q *dbgen.Queries, companyID int6
 		return nil, err
 	}
 	return ComparePrepared(stored, byHand, now), nil
+}
+
+// KindShortfall is tax of the month still unpaid on its due date, carried forward.
+const KindShortfall = "liability_shortfall"
+
+// shortfalls reads the liability ledger: each tax whose month's due was not all paid by the due
+// date is a finding.
+func shortfalls(ctx context.Context, q *dbgen.Queries, companyID int64, month time.Time) ([]Finding, error) {
+	v, err := liability.Build(ctx, q, companyID, tally.FYOf(month).String(), time.Now())
+	if err != nil {
+		return nil, err
+	}
+	key := month.Format("2006-01")
+	var out []Finding
+	for _, h := range v.Heads {
+		for _, m := range h.Months {
+			if m.Month != key || m.ShortfallAtDue == 0 {
+				continue
+			}
+			due, paid := m.Due, m.Due-m.ShortfallAtDue
+			out = append(out, Finding{Kind: KindShortfall, Field: "tax", Key: h.Tax + "|" + h.Head + "|" + key,
+				Books: &due, Filed: &paid, BooksSource: "Books: " + h.Label + " due for " + key,
+				FiledSource: "Payments in the books by " + m.DueDate.Format("02-01-2006"),
+				Message: fmt.Sprintf("%s for %s: %s was due by %s and %s was paid by then; %s is carried forward.",
+					h.Label, month.Format("January 2006"), due, m.DueDate.Format("02-01-2006"), paid, m.ShortfallAtDue)})
+		}
+	}
+	for _, n := range v.Notes {
+		out = append(out, Finding{Kind: KindNote, Key: "notes", Message: n})
+	}
+	return out, nil
 }
 
 // storedFields reads a prepared form's fields, and which were entered by hand.

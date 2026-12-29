@@ -15,6 +15,7 @@ export const pairs: { id: ReconPair; label: string; needs: string }[] = [
   { id: 'gstr3b', label: 'GSTR-3B: prepared against filed', needs: 'a prepared GSTR-3B (Returns tab) and the filed GSTR-3B PDF' },
   { id: 'prepared_gstr1', label: 'Prepared GSTR-1 against the books now', needs: 'a prepared GSTR-1 (Returns tab)' },
   { id: 'prepared_gstr3b', label: 'Prepared GSTR-3B against the books now', needs: 'a prepared GSTR-3B (Returns tab)' },
+  { id: 'liability', label: 'Tax paid by the due date (liability ledger)', needs: 'nothing more (GST and TDS of the whole company)' },
 ]
 
 function errorText(e: unknown): string {

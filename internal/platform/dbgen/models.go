@@ -533,6 +533,18 @@ type TallySync struct {
 	FinishedAt pgtype.Timestamptz
 }
 
+type TaxRate struct {
+	ID            int64
+	Key           string
+	Description   string
+	Unit          string
+	Value         pgtype.Int8
+	EffectiveFrom pgtype.Date
+	EffectiveTo   pgtype.Date
+	Source        string
+	CaChecked     bool
+}
+
 type TdsEntry struct {
 	ID              int64
 	FirmID          int64
