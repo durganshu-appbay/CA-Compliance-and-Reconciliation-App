@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 4 of 6 (Spec 2): 4a (Tally pull) is merged (PR #16); 4b (portal uploads) is built on branch
-`spec2/portal-uploads`, tests pass, PR open for review. Step 3 (Spec 1) is merged; its testing goes on.
+Step 4 of 6 (Spec 2): 4a (Tally pull, PR #16) and 4b (portal uploads, PR #17) are merged; CI green,
+no open PRs; 4c is next. Step 3 (Spec 1) is merged; its testing goes on.
 
 ## Done
 
@@ -16,17 +16,17 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-28 4a full Tally pull (PR #16): link, full and changes sync, masters, vouchers, trial
   balance, bills, ledger categories, Books tab, scheduled River sync; GSTR-1 reads the synced books;
   test data recorded from TallyPrime 7.2; checklist section 9 (Books) passed on the real server
+- 2026-12-29 4b portal uploads (PR #17): GSTR-2B JSON, filed GSTR-1 JSON and GSTR-3B PDF (go-pdfium),
+  Form 26AS/168 text read when uploaded on Documents; Portal data tab; old GSTR-1 upload route gone
 
 ## In progress
 
-- 4b (branch): GSTR-2B JSON, filed GSTR-1 JSON and GSTR-3B PDF (go-pdfium), Form 26AS/168 text are
-  read when uploaded on Documents; Portal data tab; the old GSTR-1 upload route is gone
 - Every rule, threshold, due date, document condition and ledger rule is "needs CA check"
 - Spec 1 testing with the CA checklist on the real server; specimen files are outside the repo
 
 ## Next steps
 
-1. **Exact next step:** review and merge the 4b PR once CI passes; a Portal data checklist section
+1. **Exact next step:** add a Portal data section to the CA checklist and test it on the real server
 2. Check the GSTR-3B reader on one real filed GSTR-3B PDF (labels only), then 4c (GST forms)
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
