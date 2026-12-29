@@ -49,7 +49,11 @@ var requestID = regexp.MustCompile(`<ID>([^<]*)</ID>`)
 
 // RecordingName is the file a reply to the request is recorded in, named from its ID:
 // "CA Vouchers 20260401 20260501 after 0" is "ca-vouchers-20260401-20260501-after-0.xml".
+// An import (a push) is "ca-import.xml".
 func RecordingName(request []byte) (string, bool) {
+	if bytes.Contains(request, []byte("<TALLYREQUEST>Import Data</TALLYREQUEST>")) {
+		return "ca-import.xml", true // a push; the fake replays one answer for every push
+	}
 	m := requestID.FindSubmatch(request)
 	if m == nil {
 		return "", false

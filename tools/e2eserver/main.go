@@ -2,7 +2,7 @@
 //
 // It creates a fresh database (dropping any left over from earlier runs), migrates it, adds
 // the invented test firm, user and company, starts a fake TallyPrime that replays
-// internal/tally/testdata, and serves the app on CA_E2E_ADDR (default :8091) as the
+// internal/tally/testdata, and serves the app on CA_E2E_ADDR (default 127.0.0.1:8091, this PC only) as the
 // restricted ca_runtime role, like the real server.
 //
 // It needs CA_TEST_DATABASE_URL, the same owner role the Go tests use. Build web/ first:
@@ -34,6 +34,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/push"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
@@ -63,7 +64,7 @@ func run() error {
 	}
 	addr := os.Getenv("CA_E2E_ADDR")
 	if addr == "" {
-		addr = ":8091"
+		addr = "127.0.0.1:8091"
 	}
 
 	admin, err := pgx.Connect(ctx, adminURL)
@@ -137,6 +138,7 @@ func run() error {
 		Onboarding: onboarding.NewService(pool),
 		Documents:  docs,
 		Portal:     portalSvc,
+		Push:       push.NewService(pool, tally.NewService(pool, tally.NewClient(fake.URL)), recon.NewService(pool)),
 		Payroll:    payroll.NewService(pool),
 		TDS:        tds.NewService(pool, cfg.FVUDir),
 		Liability:  liability.NewService(pool),
