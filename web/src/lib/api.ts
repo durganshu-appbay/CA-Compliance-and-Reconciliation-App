@@ -233,7 +233,7 @@ export type Finding = {
   affects: string[]
 }
 
-export type ReconPair = 'gstr1' | 'gstr2b' | 'gstr3b' | 'prepared_gstr1' | 'prepared_gstr3b' | 'liability'
+export type ReconPair = 'gstr1' | 'gstr2b' | 'gstr3b' | 'prepared_gstr1' | 'prepared_gstr3b' | 'liability' | 'tds_rates' | 'form168'
 
 export type RunWithFindings = {
   id: number
@@ -335,6 +335,49 @@ export type LiabilityView = {
   notes: string[]
 }
 
+// TDS (plan 2.3): settings and the quarterly statement Form 140. Amounts are whole paise.
+export type TdsDeductor = {
+  type: string
+  address: [string, string, string, string, string]
+  state: string
+  pincode: string
+  email: string
+  phone: string
+  respName: string
+  respDesignation: string
+  respPan: string
+  respAddress: string
+  respState: string
+  respPincode: string
+  respEmail: string
+  respPhone: string
+  saved: boolean
+}
+export type TdsChallan = {
+  voucherGuid: string
+  voucher: string
+  date: string
+  ledger: string
+  amountPaise: number
+  bsr: string
+  serial: string
+  interestPaise: number
+  feePaise: number
+  othersPaise: number
+}
+export type TdsSettings = {
+  fy: string
+  ledgers: { guid: string; name: string; section: string }[]
+  sections: { code: string; label: string }[]
+  states: { code: string; label: string }[]
+  deductor: TdsDeductor
+  challans: TdsChallan[]
+  fvu: boolean
+}
+export type TdsLine = { voucher: string; date: string; party: string; pan: string; ledger: string; section: string; amountPaise: number; taxPaise: number; challan: string }
+export type TdsStatement = { fy: string; quarter: string; problems: string[]; lines: TdsLine[]; unpaid: TdsLine[]; ready: boolean }
+export type FvuResult = { valid: boolean; errors: string[] | null; note: string }
+
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -385,6 +428,25 @@ export const api = {
     request<RunResult>('POST', `/companies/${companyId}/reconcile`, { pair, gstin, period }),
   liabilities: (companyId: number, fy: string, asOf: string) =>
     request<LiabilityView>('GET', `/companies/${companyId}/liabilities?fy=${fy}&asOf=${asOf}`),
+  tdsSettings: (id: number, fy: string) => request<TdsSettings>('GET', `/companies/${id}/tds?fy=${fy}`),
+  setTdsSection: (id: number, guid: string, section: string) =>
+    request<void>('PUT', `/companies/${id}/tds/ledgers/${encodeURIComponent(guid)}/section`, { section }),
+  saveTdsDeductor: (id: number, d: TdsDeductor) => request<void>('PUT', `/companies/${id}/tds/deductor`, d),
+  saveTdsChallan: (id: number, guid: string, c: { bsr: string; serial: string; interestPaise: number; feePaise: number; othersPaise: number }) =>
+    request<void>('PUT', `/companies/${id}/tds/challans/${encodeURIComponent(guid)}`, c),
+  tdsStatement: (id: number, fy: string, quarter: string) =>
+    request<TdsStatement>('GET', `/companies/${id}/tds/statement?fy=${fy}&quarter=${quarter}`),
+  tdsStatementUrl: (id: number, fy: string, quarter: string) => `/api/companies/${id}/tds/statement/file?fy=${fy}&quarter=${quarter}`,
+  tdsValidate: async (id: number, fy: string, quarter: string, csi: File | null) => {
+    const res = await fetch(`/api/companies/${id}/tds/statement/fvu?fy=${fy}&quarter=${quarter}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: csi ? await csi.arrayBuffer() : new ArrayBuffer(0),
+    })
+    if (!res.ok) throw new ApiError(res.status, (await res.text()).trim() || res.statusText)
+    return (await res.json()) as FvuResult
+  },
   reconRuns: (companyId: number) => request<RunSummary[]>('GET', `/companies/${companyId}/recon-runs`),
   // null when no reconciliation has been run yet (the server answers 204). Not undefined:
   // TanStack Query treats undefined data as an error.

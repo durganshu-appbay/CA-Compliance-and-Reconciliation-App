@@ -39,6 +39,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tds"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/web"
 )
 
@@ -210,6 +211,7 @@ func (p *program) Start(service.Service) error {
 		Onboarding: onboarding.NewService(pool),
 		Documents:  docs,
 		Portal:     portalSvc,
+		TDS:        tds.NewService(pool, p.cfg.FVUDir),
 		Liability:  liability.NewService(pool),
 		Prepare:    prepare.NewService(pool),
 	}

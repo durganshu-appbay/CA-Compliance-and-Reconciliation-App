@@ -545,6 +545,44 @@ type TaxRate struct {
 	CaChecked     bool
 }
 
+type TdsChallan struct {
+	CompanyID     int64
+	FirmID        int64
+	VoucherGuid   string
+	BsrCode       string
+	ChallanSerial string
+	InterestPaise int64
+	FeePaise      int64
+	OthersPaise   int64
+	EnteredBy     int64
+	EnteredAt     pgtype.Timestamptz
+}
+
+type TdsDeductorDetail struct {
+	CompanyID       int64
+	FirmID          int64
+	DeductorType    string
+	Address1        string
+	Address2        string
+	Address3        string
+	Address4        string
+	Address5        string
+	StateCode       string
+	Pincode         string
+	Email           string
+	Phone           string
+	RespName        string
+	RespDesignation string
+	RespPan         string
+	RespAddress1    string
+	RespStateCode   string
+	RespPincode     string
+	RespEmail       string
+	RespPhone       string
+	UpdatedBy       int64
+	UpdatedAt       pgtype.Timestamptz
+}
+
 type TdsEntry struct {
 	ID              int64
 	FirmID          int64
@@ -560,6 +598,38 @@ type TdsEntry struct {
 	AmountPaise     int64
 	TaxPaise        int64
 	DepositedPaise  int64
+}
+
+type TdsLedgerSection struct {
+	CompanyID   int64
+	FirmID      int64
+	LedgerGuid  string
+	SectionCode string
+	ChosenBy    int64
+	ChosenAt    pgtype.Timestamptz
+}
+
+type TdsSection struct {
+	Code    string
+	Section string
+	Nature  string
+}
+
+type TdsSectionRate struct {
+	ID            int64
+	SectionCode   string
+	Deductee      string
+	RateBp        int64
+	EffectiveFrom pgtype.Date
+	EffectiveTo   pgtype.Date
+	Source        string
+	CaChecked     bool
+}
+
+type TdsStateCode struct {
+	Code    string
+	Name    string
+	GstCode pgtype.Text
 }
 
 type Threshold struct {

@@ -23,6 +23,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tds"
 )
 
 var (
@@ -35,6 +36,7 @@ var (
 	ErrNoPrepared       = errors.New("recon: the form has not been prepared for this GSTIN and month; prepare it on the Returns tab")
 	ErrNoBooks          = errors.New("recon: this month's financial year has not been synced from Tally; sync it on the Books tab first")
 	ErrNoRun            = errors.New("recon: no reconciliation has been run for this company")
+	ErrNoForm168        = errors.New("recon: no Form 26AS or Form 168 has been uploaded for this financial year")
 )
 
 // Pairs that can be reconciled, and the form each one checks.
@@ -45,6 +47,8 @@ var Pairs = map[string]string{
 	"prepared_gstr1":  "GSTR1",     // the prepared GSTR-1 against the books now
 	"prepared_gstr3b": "GSTR3B",    // the prepared GSTR-3B against the books now
 	"liability":       "LIABILITY", // tax due in the books against tax paid by the due date
+	"tds_rates":       "TDS_RATES", // each TDS deduction against the section's rate
+	"form168":         "FORM168",   // TDS customers deducted in the books against Form 168 Part I
 }
 
 // Service runs reconciliations and reads their findings. Filed returns are uploaded on the
@@ -115,6 +119,10 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, pair, g
 		findings, err = s.gstr3b(ctx, q, companyID, gstin, period, &r)
 	case "liability":
 		findings, err = shortfalls(ctx, q, companyID, start)
+	case "tds_rates":
+		findings, err = fromTDS(tds.RateIssues(ctx, q, companyID, start))
+	case "form168":
+		findings, err = fromTDS(tds.Form168Issues(ctx, q, companyID, tally.FYOf(start).String(), similarity(ctx, q)))
 	default:
 		findings, err = s.prepared(ctx, q, companyID, form, gstin, period, &r)
 	}
@@ -196,17 +204,7 @@ func (s *Service) gstr2b(ctx context.Context, q *dbgen.Queries, companyID int64,
 		return nil, err
 	}
 	bookDocs, unregistered := Purchases(all)
-	found, err := ComparePurchases(bookDocs, unregistered, twoB, func(left, right []string) (map[[2]int]int, error) {
-		rows, err := q.Similarities(ctx, dbgen.SimilaritiesParams{LeftTexts: left, RightTexts: right})
-		if err != nil {
-			return nil, err
-		}
-		out := map[[2]int]int{}
-		for _, r := range rows {
-			out[[2]int{int(r.A), int(r.B)}] = int(r.Percent)
-		}
-		return out, nil
-	})
+	found, err := ComparePurchases(bookDocs, unregistered, twoB, similarity(ctx, q))
 	if err != nil {
 		return nil, err
 	}
@@ -265,6 +263,37 @@ func (s *Service) prepared(ctx context.Context, q *dbgen.Queries, companyID int6
 		return nil, err
 	}
 	return ComparePrepared(stored, byHand, now), nil
+}
+
+// similarity scores two lists of texts pairwise with pg_trgm, in whole percent.
+func similarity(ctx context.Context, q *dbgen.Queries) Similarity {
+	return func(left, right []string) (map[[2]int]int, error) {
+		rows, err := q.Similarities(ctx, dbgen.SimilaritiesParams{LeftTexts: left, RightTexts: right})
+		if err != nil {
+			return nil, err
+		}
+		out := map[[2]int]int{}
+		for _, r := range rows {
+			out[[2]int{int(r.A), int(r.B)}] = int(r.Percent)
+		}
+		return out, nil
+	}
+}
+
+// fromTDS turns the TDS checks' issues into findings.
+func fromTDS(issues []tds.Issue, err error) ([]Finding, error) {
+	if errors.Is(err, tds.ErrNoForm168) {
+		return nil, ErrNoForm168
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Finding, len(issues))
+	for i, x := range issues {
+		out[i] = Finding{Kind: x.Kind, Field: x.Field, Key: x.Key, Books: x.Books, Filed: x.Other,
+			BooksSource: x.BooksSource, FiledSource: x.OtherSource, Message: x.Message}
+	}
+	return out, nil
 }
 
 // KindShortfall is tax of the month still unpaid on its due date, carried forward.

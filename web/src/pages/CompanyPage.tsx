@@ -9,6 +9,7 @@ import { LiabilitiesPanel } from '@/components/LiabilitiesPanel'
 import { PortalPanel } from '@/components/PortalPanel'
 import { ReconPanel } from '@/components/ReconPanel'
 import { ReturnsPanel } from '@/components/ReturnsPanel'
+import { TdsPanel } from '@/components/TdsPanel'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -25,6 +26,7 @@ const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'books', label: 'Books' },
   { id: 'returns', label: 'Returns' },
   { id: 'liabilities', label: 'Liabilities' },
+  { id: 'tds', label: 'TDS' },
   { id: 'gstr1', label: 'Reconciliation' },
 ]
 
@@ -115,6 +117,7 @@ function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
       {tab === 'books' && <BooksPanel companyId={company.id} />}
       {tab === 'returns' && <ReturnsPanel company={company} />}
       {tab === 'liabilities' && <LiabilitiesPanel companyId={company.id} />}
+      {tab === 'tds' && <TdsPanel companyId={company.id} />}
       {tab === 'gstr1' && <ReconPanel company={company} />}
     </div>
   )

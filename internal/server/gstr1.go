@@ -74,7 +74,7 @@ func reconError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, recon.ErrGSTINNotCompanys), errors.Is(err, recon.ErrBadPeriod), errors.Is(err, recon.ErrBadPair):
 		http.Error(w, msg, http.StatusBadRequest)
 	case errors.Is(err, recon.ErrNoFiledReturn), errors.Is(err, recon.ErrNoBooks), errors.Is(err, recon.ErrNoGSTR2B),
-		errors.Is(err, recon.ErrNoFiledGSTR3B), errors.Is(err, recon.ErrNoPrepared):
+		errors.Is(err, recon.ErrNoFiledGSTR3B), errors.Is(err, recon.ErrNoPrepared), errors.Is(err, recon.ErrNoForm168):
 		http.Error(w, msg, http.StatusConflict)
 	default:
 		serverError(w, r, "reconcile", err)
