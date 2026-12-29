@@ -2,8 +2,6 @@ package recon
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -23,7 +21,6 @@ import (
 )
 
 var (
-	ErrInvalidFile      = errors.New("recon: the file is not a valid GSTR-1 JSON")
 	ErrGSTINNotCompanys = errors.New("recon: the GSTIN is not one of this company's")
 	ErrBadPeriod        = errors.New("recon: the period must be YYYY-MM")
 	ErrNoFiledReturn    = errors.New("recon: no filed GSTR-1 has been uploaded for this GSTIN and month")
@@ -31,52 +28,11 @@ var (
 	ErrNoRun            = errors.New("recon: no reconciliation has been run for this company")
 )
 
-// Service stores filed returns, runs reconciliations and reads their findings.
+// Service runs reconciliations and reads their findings. Filed returns are uploaded on the
+// Documents tab and read by package portal.
 type Service struct{ pool *pgxpool.Pool }
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
-
-// FiledReturn is an uploaded return.
-type FiledReturn struct {
-	ID     int64  `json:"id"`
-	GSTIN  string `json:"gstin"`
-	Period string `json:"period"`
-}
-
-// UploadFiled stores a GSTR-1 JSON downloaded from the GST portal. Its GSTIN must be the company's.
-func (s *Service) UploadFiled(ctx context.Context, u auth.User, companyID int64, data []byte) (FiledReturn, error) {
-	if err := s.checkCompany(ctx, u, companyID); err != nil {
-		return FiledReturn{}, err
-	}
-	r, err := gstr1.ParseFiled(data)
-	if err != nil {
-		return FiledReturn{}, fmt.Errorf("%w: %v", ErrInvalidFile, err)
-	}
-	if err := s.checkGSTIN(ctx, u, companyID, r.GSTIN); err != nil {
-		return FiledReturn{}, err
-	}
-	sum := sha256.Sum256(data)
-	var fr FiledReturn
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		id, err := dbgen.New(tx).CreateFiledReturn(ctx, dbgen.CreateFiledReturnParams{
-			FirmID: u.FirmID, CompanyID: companyID, Gstin: r.GSTIN, Period: r.Period,
-			FileSha256: sum[:], Raw: data, UploadedBy: u.ID,
-		})
-		if err != nil {
-			return err
-		}
-		fr = FiledReturn{ID: id, GSTIN: r.GSTIN, Period: r.Period}
-		return audit.Record(ctx, tx, audit.Entry{FirmID: u.FirmID, UserID: u.ID, Entity: "filed_return",
-			EntityID: strconv.FormatInt(id, 10), Action: "upload", New: map[string]any{
-				"companyId": companyID, "form": "GSTR-1", "gstin": r.GSTIN, "period": r.Period,
-				"sha256": hex.EncodeToString(sum[:]),
-			}})
-	})
-	if err != nil {
-		return FiledReturn{}, fmt.Errorf("upload filed return: %w", err)
-	}
-	return fr, nil
-}
 
 // RunResult says what a run found.
 type RunResult struct {
@@ -123,7 +79,7 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, gstin, 
 
 	filed, err := gstr1.ParseFiled(filedRow.Raw)
 	if err != nil {
-		return RunResult{}, fmt.Errorf("%w: %v", ErrInvalidFile, err)
+		return RunResult{}, fmt.Errorf("read the stored filed return: %w", err)
 	}
 	findings := Compare(gstr1.FromBooks(vouchers), filed)
 

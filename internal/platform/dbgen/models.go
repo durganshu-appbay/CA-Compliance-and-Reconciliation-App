@@ -244,6 +244,7 @@ type FiledReturn struct {
 	Raw        []byte
 	UploadedBy int64
 	UploadedAt pgtype.Timestamptz
+	DocumentID pgtype.Int8
 }
 
 type Finding struct {
@@ -279,6 +280,59 @@ type GstState struct {
 	Name string
 }
 
+type Gstr2bDocument struct {
+	ID             int64
+	FirmID         int64
+	ReadID         int64
+	Part           string
+	Section        string
+	SupplierGstin  string
+	SupplierName   string
+	SupplierFiled  pgtype.Date
+	SupplierPeriod string
+	DocType        string
+	SupplyType     string
+	Number         string
+	DocDate        pgtype.Date
+	OriginalType   string
+	OriginalNumber string
+	OriginalDate   pgtype.Date
+	PlaceOfSupply  string
+	ReverseCharge  string
+	ItcAvailable   string
+	ItcReason      string
+	PortCode       string
+	ValuePaise     pgtype.Int8
+	TaxablePaise   pgtype.Int8
+	IgstPaise      int64
+	CgstPaise      int64
+	SgstPaise      int64
+	CessPaise      int64
+}
+
+type Gstr2bSummary struct {
+	FirmID    int64
+	ReadID    int64
+	Part      string
+	Grp       string
+	Section   string
+	IgstPaise int64
+	CgstPaise int64
+	SgstPaise int64
+	CessPaise int64
+}
+
+type Gstr3bValue struct {
+	FirmID int64
+	ReadID int64
+	Tbl    string
+	RowKey string
+	Col    string
+	Place  string
+	Label  string
+	Paise  pgtype.Int8
+}
+
 type LedgerCategory struct {
 	Code  string
 	Label string
@@ -299,6 +353,20 @@ type LedgerCategoryRule struct {
 	TaxType      pgtype.Text
 	GstDutyHead  pgtype.Text
 	Category     string
+}
+
+type PortalRead struct {
+	ID         int64
+	FirmID     int64
+	CompanyID  int64
+	DocumentID int64
+	Kind       string
+	Gstin      string
+	Pan        string
+	Period     string
+	Summary    []byte
+	ReadBy     int64
+	ReadAt     pgtype.Timestamptz
 }
 
 type QuestionSet struct {
@@ -421,6 +489,23 @@ type TallySync struct {
 	StartedBy  pgtype.Int8
 	StartedAt  pgtype.Timestamptz
 	FinishedAt pgtype.Timestamptz
+}
+
+type TdsEntry struct {
+	ID              int64
+	FirmID          int64
+	ReadID          int64
+	Part            string
+	DeductorName    string
+	Tan             string
+	Section         string
+	TransactionDate pgtype.Date
+	BookingStatus   string
+	BookingDate     pgtype.Date
+	Remarks         string
+	AmountPaise     int64
+	TaxPaise        int64
+	DepositedPaise  int64
 }
 
 type Threshold struct {

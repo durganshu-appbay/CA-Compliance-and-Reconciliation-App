@@ -56,3 +56,27 @@ export async function syncBooks(page: Page) {
     await expect(page.getByRole('status').filter({ hasText: 'Synced 2026-27' })).toBeVisible()
   }
 }
+
+// markGSTRegistered answers "Is it registered for GST?" with Yes (once), so the company needs its
+// GST portal downloads on the Documents tab.
+export async function markGSTRegistered(page: Page) {
+  await page.getByRole('tab', { name: 'Onboarding questions' }).click()
+  await openSection(page, 'D')
+  const yes = page.getByRole('group', { name: 'Is it registered for GST?' }).getByRole('button', { name: 'Yes' })
+  if ((await yes.getAttribute('aria-pressed')) !== 'true') {
+    await yes.click()
+    await saveAnswers(page)
+  }
+}
+
+// uploadDocument uploads a file for a document on the Documents tab, for a month ("2026-04") or
+// a financial year ("2025-26") when the document has one.
+export async function uploadDocument(page: Page, code: string, name: string, file: string, period?: { month?: string; year?: string }) {
+  await page.getByRole('tab', { name: 'Documents' }).click()
+  if (period?.month) await page.getByLabel('Month', { exact: true }).selectOption(period.month)
+  if (period?.year) await page.getByLabel('Financial year', { exact: true }).selectOption(period.year)
+  const row = page.getByTestId(`doc-${code}`)
+  const chooser = page.waitForEvent('filechooser')
+  await row.getByRole('button', { name: `Upload ${name}` }).click()
+  await (await chooser).setFiles(file)
+}

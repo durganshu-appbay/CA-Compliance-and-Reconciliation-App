@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 4 of 6 (Spec 2): sub-step 4a, the full Tally pull, is merged (PR #16) and checked on the real server;
-CI green, no open PRs; 4b is being planned. Step 3 (Spec 1) is merged (PRs #4 to #15); its testing goes on.
+Step 4 of 6 (Spec 2): 4a (Tally pull) is merged (PR #16); 4b (portal uploads) is built on branch
+`spec2/portal-uploads`, tests pass, PR open for review. Step 3 (Spec 1) is merged; its testing goes on.
 
 ## Done
 
@@ -13,27 +13,22 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
 - 2026-12-23 Spec 1 (PRs #4 to #8): 45 forms, 34 rules, 47 due dates, 38 documents; 1.8 passes
 - 2026-12-23 UI (PRs #9 to #12); uploads (PR #13); duplicate PAN or GSTIN field errors (#14, #15)
-- 2026-12-28 4a full Tally pull (PR #16):
-  - link one Tally company per app company; full and changes sync per financial year; deleted
-    vouchers found from the year's voucher list; old versions kept; every sync recorded
-  - masters (groups, ledgers with GSTIN/PAN/GST rates, stock items), all vouchers with bill
-    references and stock lines; trial balance by month and outstanding bills worked out from them
-  - ledger categories: rules on Tally's group (data), a person chooses the rest; Books tab
-  - GSTR-1 now reads the synced books; the step-2 pull is gone (its tables stay)
-  - Tally test data recorded from TallyPrime 7.2 (Educational Mode) by `tools/tallyrecord`
-  - scheduled sync: a River job syncs every linked company's changes when CA_TALLY_SYNC_EVERY is set
-  - 2026-12-28 checklist section 9 (Books) passed on the real server with TallyPrime 7.2
+- 2026-12-28 4a full Tally pull (PR #16): link, full and changes sync, masters, vouchers, trial
+  balance, bills, ledger categories, Books tab, scheduled River sync; GSTR-1 reads the synced books;
+  test data recorded from TallyPrime 7.2; checklist section 9 (Books) passed on the real server
 
 ## In progress
 
+- 4b (branch): GSTR-2B JSON, filed GSTR-1 JSON and GSTR-3B PDF (go-pdfium), Form 26AS/168 text are
+  read when uploaded on Documents; Portal data tab; the old GSTR-1 upload route is gone
 - Every rule, threshold, due date, document condition and ledger rule is "needs CA check"
 - Spec 1 testing with the CA checklist on the real server; specimen files are outside the repo
 
 ## Next steps
 
-1. **Exact next step:** approve the 4b plan (other-side uploads: GSTR-2B, Form 168, AIS), then build it
-2. Enter one opening bill by hand in the test company, so opening bills can be read
-3. Finish the Spec 1 checklist (section 7, uploads); add document encryption before real files
+1. **Exact next step:** review and merge the 4b PR once CI passes; a Portal data checklist section
+2. Check the GSTR-3B reader on one real filed GSTR-3B PDF (labels only), then 4c (GST forms)
+3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
 ## Decisions
 
@@ -63,6 +58,11 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 4a: GSTR-1's rate for unregistered sales is the sales ledger's (else its stock items'); a tax
   ledger's own rate (0 in TallyPrime 7.2) is only a fallback; a 0 rate is a note, not a group
 - 4a [ASSUMPTION]: every role may link, sync and choose a ledger category; no partitioning yet
+- 4b: layouts from public sources (GSTN sample GSTR-2B in india-compliance; two open-source 26AS
+  readers); all test files invented; AIS left out (its JSON needs an unofficial key)
+- 4b [ASSUMPTION]: GSTR-3B PDF read by the notified form's labels; blanks stay blank, highlighted
+- 4b: a portal file is read on upload, in the same transaction; refused when unreadable or for
+  another GSTIN, PAN or period; other types in those slots are stored as "not read"
 
 ## Open questions
 
@@ -75,3 +75,4 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - For you: companies-list counts and a field path per "Still needed" item (not built)
 - For you: is one Tally company per GSTIN right? Should linking and categories be CA-only?
 - For a CA: the ledger category rules, the year-end close rule, and which rate GSTR-1 uses
+- For you: one real filed GSTR-3B PDF to check the reader's layout (structure only)

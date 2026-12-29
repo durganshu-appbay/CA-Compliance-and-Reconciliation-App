@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { type Page, expect, test } from '@playwright/test'
-import { signIn, syncBooks } from './helpers'
+import { markGSTRegistered, signIn, syncBooks, uploadDocument } from './helpers'
 
 // Invented test data only; see tools/e2eserver and internal/tally/testdata.
 const repo = path.resolve(import.meta.dirname, '..', '..')
@@ -8,13 +8,12 @@ const filedApril = path.join(repo, 'internal/recon/testdata/recorded-filed-20260
 const filedMay = path.join(repo, 'internal/recon/testdata/recorded-filed-202605.json')
 
 
+// reconcileMonth uploads the filed GSTR-1 on the Documents tab, then reconciles the month.
 async function reconcileMonth(page: Page, month: string, filedFile: string) {
+  await uploadDocument(page, 'GST_FILED', 'GST portal downloads: filed GSTR-1 and GSTR-3B', filedFile, { month })
+  await expect(page.getByTestId('doc-GST_FILED').getByTestId('document-file').last()).toContainText(path.basename(filedFile))
+  await page.getByRole('tab', { name: 'GSTR-1 reconciliation' }).click()
   await page.getByLabel('Month').fill(month)
-
-  await page.locator('#filed').setInputFiles(filedFile)
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
-  await expect(page.getByText(`Uploaded GSTR-1 for 27AAACS1234Q1Z5, ${month}.`)).toBeVisible()
-
   await page.getByRole('button', { name: 'Run reconciliation' }).click()
 }
 
@@ -22,6 +21,7 @@ test('GSTR-1: clean month agrees, planted differences are found', async ({ page 
   await signIn(page)
   await page.getByRole('link', { name: 'Shree Test Traders Pvt Ltd' }).click()
   await syncBooks(page) // GSTR-1 reads the books synced from the fake Tally
+  await markGSTRegistered(page) // so the GST portal downloads can be uploaded
   await page.getByRole('tab', { name: 'GSTR-1 reconciliation' }).click()
   await expect(page.getByText('No reconciliation has been run for this company yet.')).toBeVisible()
 

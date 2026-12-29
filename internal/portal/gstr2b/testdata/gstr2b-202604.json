@@ -1,0 +1,94 @@
+{
+  "chksum": "INVENTEDTESTFILE0001",
+  "data": {
+    "gstin": "27AAACS1234Q1Z5",
+    "rtnprd": "042026",
+    "version": "1.0",
+    "gendt": "14-05-2026",
+    "itcsumm": {
+      "itcavl": {
+        "nonrevsup": {
+          "igst": 1800, "cgst": 2700, "sgst": 2700, "cess": 0,
+          "b2b": { "igst": 1800, "cgst": 2925, "sgst": 2925, "cess": 0 },
+          "cdnr": { "igst": 0, "cgst": -225, "sgst": -225, "cess": 0 }
+        },
+        "isdsup": {
+          "igst": 0, "cgst": 150, "sgst": 150, "cess": 0,
+          "isd": { "igst": 0, "cgst": 150, "sgst": 150, "cess": 0 }
+        },
+        "imports": {
+          "igst": 3600.5, "cgst": 0, "sgst": 0, "cess": 0,
+          "impg": { "igst": 3600.5, "cgst": 0, "sgst": 0, "cess": 0 }
+        }
+      },
+      "itcunavl": {
+        "nonrevsup": {
+          "igst": 0, "cgst": 90, "sgst": 90, "cess": 0,
+          "b2b": { "igst": 0, "cgst": 90, "sgst": 90, "cess": 0 }
+        }
+      }
+    },
+    "docdata": {
+      "b2b": [
+        {
+          "ctin": "27AAECP2222B1Z3",
+          "trdnm": "Patel Paper Suppliers",
+          "supfildt": "11-05-2026",
+          "supprd": "042026",
+          "inv": [
+            { "inum": "PP/26/101", "typ": "R", "dt": "03-04-2026", "val": 23600, "pos": "27", "rev": "N", "itcavl": "Y", "rsn": "", "diffprcnt": 1, "srctyp": "", "txval": 20000, "igst": 0, "cgst": 1800, "sgst": 1800, "cess": 0 },
+            { "inum": "PP/26/117", "typ": "R", "dt": "21-04-2026", "val": 14750, "pos": "27", "rev": "N", "itcavl": "Y", "rsn": "", "diffprcnt": 1, "srctyp": "", "txval": 12500, "igst": 0, "cgst": 1125, "sgst": 1125, "cess": 0 },
+            { "inum": "PP/26/118", "typ": "R", "dt": "22-04-2026", "val": 1180, "pos": "27", "rev": "N", "itcavl": "N", "rsn": "P", "diffprcnt": 1, "srctyp": "", "txval": 1000, "igst": 0, "cgst": 90, "sgst": 90, "cess": 0 }
+          ]
+        },
+        {
+          "ctin": "24AAFCG3333C1Z9",
+          "trdnm": "Gujarat Ink Works",
+          "supfildt": "10-05-2026",
+          "supprd": "042026",
+          "inv": [
+            { "inum": "GIW-0042", "typ": "R", "dt": "15-04-2026", "val": 11800, "pos": "27", "rev": "N", "itcavl": "Y", "rsn": "", "diffprcnt": 1, "srctyp": "e-Invoice", "irn": "INVENTEDIRN0000000000000000000000000000000000000000000000000001", "irngendate": "15-04-2026", "txval": 10000, "igst": 1800, "cgst": 0, "sgst": 0, "cess": 0 }
+          ]
+        }
+      ],
+      "cdnr": [
+        {
+          "ctin": "27AAECP2222B1Z3",
+          "trdnm": "Patel Paper Suppliers",
+          "supfildt": "11-05-2026",
+          "supprd": "042026",
+          "nt": [
+            { "ntnum": "PP/CN/07", "typ": "C", "suptyp": "R", "dt": "25-04-2026", "val": 2950, "pos": "27", "rev": "N", "itcavl": "Y", "rsn": "", "diffprcnt": 1, "srctyp": "", "txval": 2500, "igst": 0, "cgst": 225, "sgst": 225, "cess": 0 }
+          ]
+        }
+      ],
+      "isd": [
+        {
+          "ctin": "27AAACS1234Q2Z4",
+          "trdnm": "Shree Test Traders Head Office",
+          "supfildt": "12-05-2026",
+          "supprd": "042026",
+          "doclist": [
+            { "doctyp": "ISDI", "docnum": "ISD/26/004", "docdt": "30-04-2026", "oinvnum": "RENT-APR", "oinvdt": "01-04-2026", "igst": 0, "cgst": 150, "sgst": 150, "cess": 0, "itcelg": "Y" }
+          ]
+        }
+      ],
+      "impg": [
+        { "refdt": "18-04-2026", "recdt": "20-04-2026", "portcode": "INNSA1", "boenum": "7654321", "boedt": "16-04-2026", "isamd": "N", "txval": 20002.75, "igst": 3600.5, "cess": 0 }
+      ]
+    },
+    "docRejdata": {
+      "b2b": [
+        {
+          "ctin": "29AAGCK4444D1Z2",
+          "trdnm": "Karnataka Board Mills",
+          "supfildt": "09-05-2026",
+          "supprd": "042026",
+          "inv": [
+            { "inum": "KBM/0099", "typ": "R", "dt": "28-04-2026", "val": 5900, "pos": "27", "rev": "N", "itcavl": "Y", "rsn": "", "diffprcnt": 1, "srctyp": "", "txval": 5000, "igst": 900, "cgst": 0, "sgst": 0, "cess": 0 }
+          ]
+        }
+      ]
+    }
+  }
+}

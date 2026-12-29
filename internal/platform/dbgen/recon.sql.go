@@ -63,37 +63,6 @@ func (q *Queries) CompanyHasGSTIN(ctx context.Context, arg CompanyHasGSTINParams
 	return exists, err
 }
 
-const createFiledReturn = `-- name: CreateFiledReturn :one
-INSERT INTO filed_returns (firm_id, company_id, gstin, form, period, file_sha256, raw, uploaded_by)
-VALUES ($1, $2, $3, 'GSTR-1', $4, $5, $6, $7)
-RETURNING id
-`
-
-type CreateFiledReturnParams struct {
-	FirmID     int64
-	CompanyID  int64
-	Gstin      string
-	Period     string
-	FileSha256 []byte
-	Raw        []byte
-	UploadedBy int64
-}
-
-func (q *Queries) CreateFiledReturn(ctx context.Context, arg CreateFiledReturnParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createFiledReturn,
-		arg.FirmID,
-		arg.CompanyID,
-		arg.Gstin,
-		arg.Period,
-		arg.FileSha256,
-		arg.Raw,
-		arg.UploadedBy,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
 const createFinding = `-- name: CreateFinding :exec
 INSERT INTO findings (firm_id, run_id, kind, field, match_key, books_paise, filed_paise,
                       books_source, filed_source, message)
@@ -166,9 +135,11 @@ func (q *Queries) CreateReconRun(ctx context.Context, arg CreateReconRunParams) 
 }
 
 const latestFiledReturn = `-- name: LatestFiledReturn :one
-SELECT id, raw FROM filed_returns
-WHERE company_id = $1 AND gstin = $2 AND form = 'GSTR-1' AND period = $3
-ORDER BY uploaded_at DESC, id DESC
+SELECT f.id, f.raw FROM filed_returns f
+LEFT JOIN company_documents d ON d.id = f.document_id
+WHERE f.company_id = $1 AND f.gstin = $2 AND f.form = 'GSTR-1' AND f.period = $3
+  AND (f.document_id IS NULL OR d.removed_at IS NULL)
+ORDER BY f.uploaded_at DESC, f.id DESC
 LIMIT 1
 `
 
@@ -183,6 +154,7 @@ type LatestFiledReturnRow struct {
 	Raw []byte
 }
 
+// The newest filed GSTR-1 whose uploaded file is still current (rows from before 4b have no file).
 func (q *Queries) LatestFiledReturn(ctx context.Context, arg LatestFiledReturnParams) (LatestFiledReturnRow, error) {
 	row := q.db.QueryRow(ctx, latestFiledReturn, arg.CompanyID, arg.Gstin, arg.Period)
 	var i LatestFiledReturnRow

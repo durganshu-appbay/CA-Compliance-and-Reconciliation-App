@@ -88,6 +88,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
 `internal/recon` (GSTR-1 only), `internal/onboarding` (questions), `internal/documents` (uploads),
+`internal/portal` (portal downloads read on upload),
 `tools/e2eserver`, `tools/tallyrecord`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 
 ```
@@ -103,6 +104,7 @@ cmd/tally-connector/  Small Windows service for web mode
 internal/platform/    Shared: database, auth, audit log, LLM client, money
 internal/onboarding/  Spec 1: onboarding questions (JSON tree in question_sets, expr conditions)
 internal/documents/   Spec 1: uploaded document files (Store interface; local folder only for now)
+internal/portal/      Spec 2: reads GSTR-2B, filed GSTR-1/3B and Form 26AS/168 when uploaded (Portal data tab)
 internal/tally/       Spec 2: pull and push
 internal/forms/       Spec 2: form preparation
 internal/recon/       Spec 2: reconciliation and liability ledger
@@ -146,6 +148,7 @@ That folder also holds the local PostgreSQL passwords; it is outside the repo.
 | Create a user | `go run ./cmd/server create-user -firm "Firm" -email a@b.test -name "Name" -role ca` (password on stdin) |
 | Create a company | `go run ./cmd/server create-company -firm "Firm" -name "X Pvt Ltd" -pan AAAAA9999A -gstin 27AAAAA9999A1Z5` |
 | Run server | `go run ./cmd/server` (serves `web/dist` as built at compile time) |
+| Make GSTR-3B test PDFs | `node scripts/make-gstr3b-pdfs.mjs` in `web/` (invented figures; writes `internal/portal/gstr3b/testdata`) |
 | Record Tally test data | `go run ./tools/tallyrecord -state base` (TallyPrime open with only the invented test company; see `internal/tally/tallytest`) |
 | End-to-end tests | `npm run build`, then `npm run test:e2e` in `web/` (needs `CA_TEST_DATABASE_URL`; first time: `npx playwright install chromium`) |
 | Web dev server | `npm run dev` in `web/` (proxies `/api` to `:8080`) |

@@ -10,8 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database/dbtest"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally/tallytest"
@@ -25,6 +27,7 @@ type env struct {
 	co    companies.Company
 	recon *recon.Service
 	tally *tally.Service
+	docs  *documents.Service
 }
 
 func setup(t *testing.T) env {
@@ -42,7 +45,13 @@ func setup(t *testing.T) env {
 	}
 	fake := tallytest.New()
 	t.Cleanup(fake.Close)
-	return env{pool: pool, user: u, co: c, recon: recon.NewService(pool), tally: tally.NewService(pool, tally.NewClient(fake.URL))}
+	store, err := documents.NewLocalStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs := documents.NewService(pool, store)
+	docs.ReadWith(portal.NewService(pool))
+	return env{pool: pool, user: u, co: c, recon: recon.NewService(pool), tally: tally.NewService(pool, tally.NewClient(fake.URL)), docs: docs}
 }
 
 // syncBooks links the recorded Tally test company and syncs 2026-27 (April and May hold vouchers).
@@ -57,17 +66,18 @@ func (e env) syncBooks(t *testing.T) {
 	}
 }
 
-func (e env) upload(t *testing.T, path string) recon.FiledReturn {
+// upload uploads a filed GSTR-1 JSON on the Documents tab, as GST portal downloads for the month.
+func (e env) upload(t *testing.T, path, period string) documents.File {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fr, err := e.recon.UploadFiled(context.Background(), e.user, e.co.ID, data)
+	f, err := e.docs.Upload(context.Background(), e.user, e.co.ID, "GST_FILED", period, "gstr1.json", data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fr
+	return f
 }
 
 func countDiffs(fs []recon.StoredFinding) (diffs, notes int) {
@@ -85,10 +95,8 @@ func TestRunCleanAndPlantedMonths(t *testing.T) {
 	ctx := context.Background()
 	e := setup(t)
 	e.syncBooks(t)
-	if fr := e.upload(t, "testdata/recorded-filed-202604.json"); fr.GSTIN != gstin || fr.Period != "2026-04" {
-		t.Errorf("uploaded %+v", fr)
-	}
-	e.upload(t, "testdata/recorded-filed-202605.json")
+	e.upload(t, "testdata/recorded-filed-202604.json", "2026-04")
+	e.upload(t, "testdata/recorded-filed-202605.json", "2026-05")
 
 	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); err != nil {
 		t.Fatal(err)
@@ -124,8 +132,8 @@ func TestRunCleanAndPlantedMonths(t *testing.T) {
 	}
 
 	var audited int
-	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE entity IN ('filed_return', 'recon_run')`).Scan(&audited); err != nil || audited != 4 {
-		t.Errorf("audit rows = %d, %v; want 4 (2 uploads, 2 runs)", audited, err)
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE entity IN ('portal_read', 'recon_run')`).Scan(&audited); err != nil || audited != 4 {
+		t.Errorf("audit rows = %d, %v; want 4 (2 files read, 2 runs)", audited, err)
 	}
 }
 
@@ -135,17 +143,16 @@ func TestRunNeedsSyncedBooksAndAFiledReturn(t *testing.T) {
 	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoFiledReturn) {
 		t.Errorf("no filed return: err = %v", err)
 	}
-	e.upload(t, "testdata/recorded-filed-202604.json")
+	filed := e.upload(t, "testdata/recorded-filed-202604.json", "2026-04")
 	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoBooks) {
 		t.Errorf("no synced books: err = %v", err)
 	}
-}
-
-func TestUploadRejectsAnotherCompanysReturn(t *testing.T) {
-	e := setup(t)
-	other := []byte(`{"gstin":"29AABCK1234L1Z2","fp":"042026"}`)
-	if _, err := e.recon.UploadFiled(context.Background(), e.user, e.co.ID, other); !errors.Is(err, recon.ErrGSTINNotCompanys) {
-		t.Errorf("err = %v, want ErrGSTINNotCompanys", err)
+	// A removed file is not used.
+	if err := e.docs.Remove(ctx, e.user, e.co.ID, filed.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoFiledReturn) {
+		t.Errorf("filed return removed: err = %v", err)
 	}
 }
 
@@ -159,9 +166,5 @@ func TestOtherFirmCannotSeeOrRun(t *testing.T) {
 	}
 	if _, err := e.recon.Run(ctx, stranger, e.co.ID, gstin, "2026-04"); !errors.Is(err, companies.ErrNotFound) {
 		t.Errorf("Run err = %v, want ErrNotFound", err)
-	}
-	data, _ := os.ReadFile("testdata/recorded-filed-202604.json")
-	if _, err := e.recon.UploadFiled(ctx, stranger, e.co.ID, data); !errors.Is(err, companies.ErrNotFound) {
-		t.Errorf("UploadFiled err = %v, want ErrNotFound", err)
 	}
 }

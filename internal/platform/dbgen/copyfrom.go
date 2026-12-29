@@ -158,3 +158,183 @@ func (r iteratorForCreateGSTRates) Err() error {
 func (q *Queries) CreateGSTRates(ctx context.Context, arg []CreateGSTRatesParams) (int64, error) {
 	return q.db.CopyFrom(ctx, []string{"tally_gst_rates"}, []string{"firm_id", "company_id", "master_guid", "applicable_from", "taxability", "hsn", "igst_bp", "cgst_bp", "sgst_bp"}, &iteratorForCreateGSTRates{rows: arg})
 }
+
+// iteratorForInsertGSTR2BDocuments implements pgx.CopyFromSource.
+type iteratorForInsertGSTR2BDocuments struct {
+	rows                 []InsertGSTR2BDocumentsParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertGSTR2BDocuments) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertGSTR2BDocuments) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].FirmID,
+		r.rows[0].ReadID,
+		r.rows[0].Part,
+		r.rows[0].Section,
+		r.rows[0].SupplierGstin,
+		r.rows[0].SupplierName,
+		r.rows[0].SupplierFiled,
+		r.rows[0].SupplierPeriod,
+		r.rows[0].DocType,
+		r.rows[0].SupplyType,
+		r.rows[0].Number,
+		r.rows[0].DocDate,
+		r.rows[0].OriginalType,
+		r.rows[0].OriginalNumber,
+		r.rows[0].OriginalDate,
+		r.rows[0].PlaceOfSupply,
+		r.rows[0].ReverseCharge,
+		r.rows[0].ItcAvailable,
+		r.rows[0].ItcReason,
+		r.rows[0].PortCode,
+		r.rows[0].ValuePaise,
+		r.rows[0].TaxablePaise,
+		r.rows[0].IgstPaise,
+		r.rows[0].CgstPaise,
+		r.rows[0].SgstPaise,
+		r.rows[0].CessPaise,
+	}, nil
+}
+
+func (r iteratorForInsertGSTR2BDocuments) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertGSTR2BDocuments(ctx context.Context, arg []InsertGSTR2BDocumentsParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"gstr2b_documents"}, []string{"firm_id", "read_id", "part", "section", "supplier_gstin", "supplier_name", "supplier_filed", "supplier_period", "doc_type", "supply_type", "number", "doc_date", "original_type", "original_number", "original_date", "place_of_supply", "reverse_charge", "itc_available", "itc_reason", "port_code", "value_paise", "taxable_paise", "igst_paise", "cgst_paise", "sgst_paise", "cess_paise"}, &iteratorForInsertGSTR2BDocuments{rows: arg})
+}
+
+// iteratorForInsertGSTR2BSummary implements pgx.CopyFromSource.
+type iteratorForInsertGSTR2BSummary struct {
+	rows                 []InsertGSTR2BSummaryParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertGSTR2BSummary) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertGSTR2BSummary) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].FirmID,
+		r.rows[0].ReadID,
+		r.rows[0].Part,
+		r.rows[0].Grp,
+		r.rows[0].Section,
+		r.rows[0].IgstPaise,
+		r.rows[0].CgstPaise,
+		r.rows[0].SgstPaise,
+		r.rows[0].CessPaise,
+	}, nil
+}
+
+func (r iteratorForInsertGSTR2BSummary) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertGSTR2BSummary(ctx context.Context, arg []InsertGSTR2BSummaryParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"gstr2b_summary"}, []string{"firm_id", "read_id", "part", "grp", "section", "igst_paise", "cgst_paise", "sgst_paise", "cess_paise"}, &iteratorForInsertGSTR2BSummary{rows: arg})
+}
+
+// iteratorForInsertGSTR3BValues implements pgx.CopyFromSource.
+type iteratorForInsertGSTR3BValues struct {
+	rows                 []InsertGSTR3BValuesParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertGSTR3BValues) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertGSTR3BValues) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].FirmID,
+		r.rows[0].ReadID,
+		r.rows[0].Tbl,
+		r.rows[0].RowKey,
+		r.rows[0].Col,
+		r.rows[0].Place,
+		r.rows[0].Label,
+		r.rows[0].Paise,
+	}, nil
+}
+
+func (r iteratorForInsertGSTR3BValues) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertGSTR3BValues(ctx context.Context, arg []InsertGSTR3BValuesParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"gstr3b_values"}, []string{"firm_id", "read_id", "tbl", "row_key", "col", "place", "label", "paise"}, &iteratorForInsertGSTR3BValues{rows: arg})
+}
+
+// iteratorForInsertTDSEntries implements pgx.CopyFromSource.
+type iteratorForInsertTDSEntries struct {
+	rows                 []InsertTDSEntriesParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertTDSEntries) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertTDSEntries) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].FirmID,
+		r.rows[0].ReadID,
+		r.rows[0].Part,
+		r.rows[0].DeductorName,
+		r.rows[0].Tan,
+		r.rows[0].Section,
+		r.rows[0].TransactionDate,
+		r.rows[0].BookingStatus,
+		r.rows[0].BookingDate,
+		r.rows[0].Remarks,
+		r.rows[0].AmountPaise,
+		r.rows[0].TaxPaise,
+		r.rows[0].DepositedPaise,
+	}, nil
+}
+
+func (r iteratorForInsertTDSEntries) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertTDSEntries(ctx context.Context, arg []InsertTDSEntriesParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"tds_entries"}, []string{"firm_id", "read_id", "part", "deductor_name", "tan", "section", "transaction_date", "booking_status", "booking_date", "remarks", "amount_paise", "tax_paise", "deposited_paise"}, &iteratorForInsertTDSEntries{rows: arg})
+}

@@ -5,15 +5,13 @@ SELECT EXISTS (
     WHERE g.company_id = $1 AND c.firm_id = $2 AND g.gstin = $3
 );
 
--- name: CreateFiledReturn :one
-INSERT INTO filed_returns (firm_id, company_id, gstin, form, period, file_sha256, raw, uploaded_by)
-VALUES ($1, $2, $3, 'GSTR-1', $4, $5, $6, $7)
-RETURNING id;
-
 -- name: LatestFiledReturn :one
-SELECT id, raw FROM filed_returns
-WHERE company_id = $1 AND gstin = $2 AND form = 'GSTR-1' AND period = $3
-ORDER BY uploaded_at DESC, id DESC
+-- The newest filed GSTR-1 whose uploaded file is still current (rows from before 4b have no file).
+SELECT f.id, f.raw FROM filed_returns f
+LEFT JOIN company_documents d ON d.id = f.document_id
+WHERE f.company_id = $1 AND f.gstin = $2 AND f.form = 'GSTR-1' AND f.period = $3
+  AND (f.document_id IS NULL OR d.removed_at IS NULL)
+ORDER BY f.uploaded_at DESC, f.id DESC
 LIMIT 1;
 
 -- name: LatestSyncOfYear :one

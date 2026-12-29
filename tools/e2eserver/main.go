@@ -30,6 +30,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
@@ -121,13 +122,17 @@ func run() error {
 		return err
 	}
 	cfg := config.Config{SessionTTL: time.Hour}
+	docs := documents.NewService(pool, store)
+	portalSvc := portal.NewService(pool)
+	docs.ReadWith(portalSvc) // portal downloads are read when uploaded
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, Handler: server.New(cfg, server.Services{
 		Auth:       authSvc,
 		Companies:  companies.NewService(pool),
 		Tally:      tally.NewService(pool, tally.NewClient(fake.URL)),
 		Recon:      recon.NewService(pool),
 		Onboarding: onboarding.NewService(pool),
-		Documents:  documents.NewService(pool, store),
+		Documents:  docs,
+		Portal:     portalSvc,
 	}, web.Dist())}
 
 	go func() {

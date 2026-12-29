@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.png binary
+# Form 26AS text files keep the CRLF line endings TRACES writes.
+internal/portal/form26as/testdata/*.txt -text
