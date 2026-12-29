@@ -16,6 +16,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
@@ -34,6 +35,7 @@ type Services struct {
 	Documents  *documents.Service
 	Portal     *portal.Service
 	Prepare    *prepare.Service
+	Liability  *liability.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -87,6 +89,7 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Post("/reconcile", h.reconcile)
 				r.Get("/findings", h.findings)
 				r.Get("/recon-runs", h.reconRuns)
+				r.Get("/liabilities", h.liabilities)
 			})
 		})
 	})

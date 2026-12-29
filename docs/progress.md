@@ -3,7 +3,7 @@
 ## Current step
 
 Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
-green. 4a to 4d are merged; 4e (liability ledger) is next. Step 3 (Spec 1) testing goes on.
+green. 4a to 4e are merged; 4f (TDS) is next. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
@@ -19,6 +19,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   every field keeps its sources; blanks entered by hand; Returns tab; shared books loader
 - 2026-12-29 4d GST reconciliation (PR #19): purchases vs GSTR-2B (exact and pg_trgm probable match),
   prepared vs filed GSTR-3B, prepared forms vs books now; findings new/open/reopened/closed, affects
+- 2026-12-29 4e liability ledger (PR #20): GST (after ITC set-off) and TDS by month; payments settle the
+  oldest tax; shortfall carried forward; interest; shortfall findings; Liabilities tab
 
 ## In progress
 
@@ -27,7 +29,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 4e liability ledger, then 4f to 4k
+1. **Exact next step:** 4f TDS (Tally TDS vs Form 168, Form 140 text file, FVU), then 4g to 4k
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
@@ -58,6 +60,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   4(D)(2) from the GSTR-2B summary; what the books cannot give is blank, entered by hand
 - 4d [ASSUMPTION]: purchase number = Tally reference; probable match = same supplier and amounts,
   numbers 50% alike; form_dependencies (data) says which forms a finding affects
+- 4e [ASSUMPTION]: rates in tax_rates (GST 18% a year, TDS 1.5% a month or part), due dates from
+  due_date_rules; set-off by rule 88A; GST due = books' output less ITC; paid = payment vouchers
 
 ## Open questions
 

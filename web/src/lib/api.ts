@@ -233,7 +233,7 @@ export type Finding = {
   affects: string[]
 }
 
-export type ReconPair = 'gstr1' | 'gstr2b' | 'gstr3b' | 'prepared_gstr1' | 'prepared_gstr3b'
+export type ReconPair = 'gstr1' | 'gstr2b' | 'gstr3b' | 'prepared_gstr1' | 'prepared_gstr3b' | 'liability'
 
 export type RunWithFindings = {
   id: number
@@ -316,6 +316,25 @@ export type PreparedField = {
 }
 export type PreparedDetail = PreparedSummary & { notes: string[]; fields: PreparedField[] }
 
+// The liability ledger (plan 2.6 step 4). Amounts are whole paise.
+export type LiabilityMonth = {
+  month: string
+  openingPaise: number
+  duePaise: number
+  paidPaise: number
+  closingPaise: number
+  dueDate: string
+  shortfallPaise: number
+  interestPaise: number
+  expectedPaise: number
+}
+export type LiabilityView = {
+  fy: string
+  asOf: string
+  heads: { tax: 'GST' | 'TDS'; head: string; label: string; months: LiabilityMonth[] }[]
+  notes: string[]
+}
+
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -364,6 +383,8 @@ export const api = {
   preparedFileUrl: (id: number, formId: number) => `/api/companies/${id}/prepared-forms/${formId}/file`,
   reconcile: (companyId: number, pair: ReconPair, gstin: string, period: string) =>
     request<RunResult>('POST', `/companies/${companyId}/reconcile`, { pair, gstin, period }),
+  liabilities: (companyId: number, fy: string, asOf: string) =>
+    request<LiabilityView>('GET', `/companies/${companyId}/liabilities?fy=${fy}&asOf=${asOf}`),
   reconRuns: (companyId: number) => request<RunSummary[]>('GET', `/companies/${companyId}/recon-runs`),
   // null when no reconciliation has been run yet (the server answers 204). Not undefined:
   // TanStack Query treats undefined data as an error.

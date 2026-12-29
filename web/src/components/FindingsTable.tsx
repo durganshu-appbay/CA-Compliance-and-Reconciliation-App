@@ -23,6 +23,7 @@ const kindLabels: Record<string, string> = {
   return_differs: 'Return cell differs',
   return_not_filed: 'Not in the filed return',
   prepared_differs: 'Differs from the books now',
+  liability_shortfall: 'Tax short on the due date',
 }
 
 const stateLabels: Record<string, string> = { new: 'New', open: 'Still open', reopened: 'Reopened' }
@@ -34,6 +35,7 @@ const otherSide: Record<string, string> = {
   gstr3b: 'Filed',
   prepared_gstr1: 'Prepared',
   prepared_gstr3b: 'Prepared',
+  liability: 'Paid by due date',
 }
 
 const fieldLabels: Record<string, string> = {

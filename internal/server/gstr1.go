@@ -7,12 +7,15 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 )
 
 func (h handlers) listCompanies(w http.ResponseWriter, r *http.Request) {
@@ -143,4 +146,35 @@ func (h handlers) reconRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, runs)
+}
+
+// liabilities is the liability ledger of a financial year (?fy=2026-27), with interest to
+// ?asOf=YYYY-MM-DD (today when absent).
+func (h handlers) liabilities(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	asOf := time.Now()
+	if a := r.URL.Query().Get("asOf"); a != "" {
+		t, err := time.Parse("2006-01-02", a)
+		if err != nil {
+			http.Error(w, "asOf must be YYYY-MM-DD", http.StatusBadRequest)
+			return
+		}
+		asOf = t
+	}
+	v, err := h.Liability.Get(r.Context(), auth.UserFrom(r.Context()), id, r.URL.Query().Get("fy"), asOf)
+	switch {
+	case errors.Is(err, companies.ErrNotFound):
+		http.NotFound(w, r)
+	case errors.Is(err, tally.ErrBadYear):
+		http.Error(w, "fy must be a financial year such as 2026-27", http.StatusBadRequest)
+	case errors.Is(err, liability.ErrNoBooks), errors.Is(err, liability.ErrNoRule):
+		http.Error(w, strings.TrimPrefix(err.Error(), "liability: "), http.StatusConflict)
+	case err != nil:
+		serverError(w, r, "liabilities", err)
+	default:
+		writeJSON(w, v)
+	}
 }

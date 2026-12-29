@@ -5,6 +5,7 @@ import { CompanyDetailsForm } from '@/components/CompanyDetailsForm'
 import { DocumentsList } from '@/components/DocumentsList'
 import { FormsList } from '@/components/FormsList'
 import { OnboardingForm } from '@/components/OnboardingForm'
+import { LiabilitiesPanel } from '@/components/LiabilitiesPanel'
 import { PortalPanel } from '@/components/PortalPanel'
 import { ReconPanel } from '@/components/ReconPanel'
 import { ReturnsPanel } from '@/components/ReturnsPanel'
@@ -23,6 +24,7 @@ const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'portal', label: 'Portal data' },
   { id: 'books', label: 'Books' },
   { id: 'returns', label: 'Returns' },
+  { id: 'liabilities', label: 'Liabilities' },
   { id: 'gstr1', label: 'Reconciliation' },
 ]
 
@@ -112,6 +114,7 @@ function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
       {tab === 'portal' && <PortalPanel companyId={company.id} />}
       {tab === 'books' && <BooksPanel companyId={company.id} />}
       {tab === 'returns' && <ReturnsPanel company={company} />}
+      {tab === 'liabilities' && <LiabilitiesPanel companyId={company.id} />}
       {tab === 'gstr1' && <ReconPanel company={company} />}
     </div>
   )
