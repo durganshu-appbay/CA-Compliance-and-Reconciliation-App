@@ -87,7 +87,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
-`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/onboarding` (questions), `internal/documents` (uploads),
+`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/onboarding` (questions), `internal/documents` (uploads),
 `internal/portal` (portal downloads read on upload), `internal/books` (books loader), `internal/forms/{gstr3b,prepare}`,
 `tools/e2eserver`, `tools/tallyrecord`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 
@@ -110,6 +110,7 @@ internal/forms/       Spec 2: form preparation (fields with sources; prepare sto
 internal/books/       Spec 2: loads the synced books for a period, for forms and reconciliation
 internal/recon/       Spec 2: reconciliation (pairs, finding states, forward check)
 internal/liability/   Spec 2: liability ledger (GST set-off, TDS, carry-forward, interest)
+internal/tds/         Spec 2: Form 140 (old 26Q), FVU check, TDS rate check, Form 168 reconciliation
 internal/review/      Spec 3
 internal/reports/     Spec 4
 db/migrations/        goose migrations
@@ -126,7 +127,8 @@ Settings are environment variables: `CA_DATABASE_URL` (required; the `ca_server`
 (`offline` or `web`, default `offline`), `CA_LISTEN_ADDR` (default `:8080`), `CA_SESSION_TTL`
 (default `12h`), `CA_TALLY_URL` (default `http://localhost:9000`), `CA_TALLY_SYNC_EVERY` (optional,
 such as `6h`: a River job syncs every linked company's changes; off when unset), `CA_DOCUMENTS_DIR` (required by the
-server: an absolute folder outside the repo for uploaded documents; see `docs/documents.md`).
+server: an absolute folder outside the repo for uploaded documents; see `docs/documents.md`), `CA_FVU_DIR` (optional: the folder
+of the government's TDS_STANDALONE_FVU_1.2.jar; Java on PATH; FVU tests run only when it is set).
 Database tests need `CA_TEST_DATABASE_URL`: the owner role (CREATEDB, member of `ca_runtime`),
 connected to any database. Each test package creates and drops its own `ca_test_*` database and
 runs as `ca_runtime`, like the server. Tests fail, not skip, if it is unset.

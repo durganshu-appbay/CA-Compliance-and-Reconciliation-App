@@ -16,6 +16,8 @@ export const pairs: { id: ReconPair; label: string; needs: string }[] = [
   { id: 'prepared_gstr1', label: 'Prepared GSTR-1 against the books now', needs: 'a prepared GSTR-1 (Returns tab)' },
   { id: 'prepared_gstr3b', label: 'Prepared GSTR-3B against the books now', needs: 'a prepared GSTR-3B (Returns tab)' },
   { id: 'liability', label: 'Tax paid by the due date (liability ledger)', needs: 'nothing more (GST and TDS of the whole company)' },
+  { id: 'tds_rates', label: 'TDS deducted at the section rate', needs: 'each TDS ledger\'s section code (TDS tab)' },
+  { id: 'form168', label: 'TDS deducted by customers against Form 168', needs: 'the year\'s Form 26AS or Form 168 on the Documents tab' },
 ]
 
 function errorText(e: unknown): string {

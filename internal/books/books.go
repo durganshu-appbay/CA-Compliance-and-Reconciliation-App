@@ -16,6 +16,7 @@ import (
 // Voucher is a voucher that counts in the books (not deleted, cancelled or optional).
 type Voucher struct {
 	ID           int64
+	GUID         string // Tally's GUID of the voucher
 	BaseType     string // Tally's base voucher type: Sales, Purchase, Credit Note, Debit Note, Journal, ...
 	Type         string // the voucher type's own name
 	Number       string
@@ -84,7 +85,7 @@ func Load(ctx context.Context, q *dbgen.Queries, companyID int64, from, to time.
 	var lastID int64
 	for _, r := range rows {
 		if r.VoucherID != lastID {
-			out = append(out, Voucher{ID: r.VoucherID, BaseType: r.BaseType, Type: r.VoucherType, Number: r.VoucherNumber,
+			out = append(out, Voucher{ID: r.VoucherID, GUID: r.VoucherGuid, BaseType: r.BaseType, Type: r.VoucherType, Number: r.VoucherNumber,
 				Date: r.VoucherDate.Time, Reference: r.Reference, RefDate: dateOrNil(r.ReferenceDate), Party: r.PartyName, PartyGSTIN: r.PartyGstin,
 				PartyRegType: r.PartyRegType, POS: r.PlaceOfSupply})
 			lastID = r.VoucherID

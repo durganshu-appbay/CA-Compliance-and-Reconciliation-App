@@ -3,24 +3,21 @@
 ## Current step
 
 Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
-green. 4a to 4e are merged; 4f (TDS) is next. Step 3 (Spec 1) testing goes on.
+green. 4a to 4f are merged; 4g (payroll) is next. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
 Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally and in CI).
 
-- 2026-12-22 Step 1 foundation: money in paise, login, roles, audit log; `ca_server` role (PR #2)
-- 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
-- 2026-12-23 Spec 1 (PRs #4 to #8): 45 forms, 34 rules, 47 due dates, 38 documents; 1.8 passes
-- 2026-12-23 UI (PRs #9 to #12); uploads (PR #13); duplicate PAN or GSTIN field errors (#14, #15)
-- 2026-12-28 4a Tally pull (PR #16): sync, masters, vouchers, trial balance, bills, Books tab
-- 2026-12-29 4b portal uploads (PR #17): GSTR-2B, filed GSTR-1/3B, Form 26AS/168 read; Portal data tab
-- 2026-12-29 4c GST forms (PR #18): GSTR-1 (portal JSON), GSTR-3B, PMT-06 from books and GSTR-2B;
-  every field keeps its sources; blanks entered by hand; Returns tab; shared books loader
+- 2026-12-22/23 Step 1 foundation (PR #2); step 2 GSTR-1 slice (PR #3); Spec 1 (PRs #4 to #15):
+  45 forms, 34 rules, 47 due dates, 38 documents, UI, uploads
+- 2026-12-28/29 4a Tally pull (PR #16); 4b portal uploads read on Documents, Portal data tab (PR #17)
+- 2026-12-29 4c GST forms (PR #18): GSTR-1 JSON, GSTR-3B, PMT-06; field sources; blanks by hand
 - 2026-12-29 4d GST reconciliation (PR #19): purchases vs GSTR-2B (exact and pg_trgm probable match),
   prepared vs filed GSTR-3B, prepared forms vs books now; findings new/open/reopened/closed, affects
-- 2026-12-29 4e liability ledger (PR #20): GST (after ITC set-off) and TDS by month; payments settle the
-  oldest tax; shortfall carried forward; interest; shortfall findings; Liabilities tab
+- 2026-12-29 4e liability ledger (PR #20): GST after set-off, TDS; carry-forward, interest, findings
+- 2026-12-29 4f TDS (PR #21): Form 140 (old 26Q) per quarter from the books, FVU 1.2 check; TDS
+  rate check; Form 168 vs TDS receivable; section codes, challans, deductor details; TDS tab
 
 ## In progress
 
@@ -29,7 +26,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 4f TDS (Tally TDS vs Form 168, Form 140 text file, FVU), then 4g to 4k
+1. **Exact next step:** 4g payroll (salary register template, EPF ECR, ESIC), then 4h to 4k
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
@@ -62,6 +59,9 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   numbers 50% alike; form_dependencies (data) says which forms a finding affects
 - 4e [ASSUMPTION]: rates in tax_rates (GST 18% a year, TDS 1.5% a month or part), due dates from
   due_date_rules; set-off by rule 88A; GST due = books' output less ITC; paid = payment vouchers
+- 4f: Form 140 layout from Protean's format v1.1 (22-07-2026); FVU 1.2 runs by command line (needs
+  Java, a desktop, CA_FVU_DIR); FVU makes the upload file only with the TAN's .csi from the portal
+- 4f [ASSUMPTION]: section codes per TDS ledger chosen by a person; rates from memory (data)
 
 ## Open questions
 
@@ -75,3 +75,4 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - For you: is one Tally company per GSTIN right? Should linking and categories be CA-only?
 - For a CA: the ledger category rules, the year-end close rule, and which rate GSTR-1 uses
 - For you: one real filed GSTR-3B PDF to check the reader's layout (structure only)
+- For you: a .csi challan file of a TAN you may use, to see FVU make a full upload file

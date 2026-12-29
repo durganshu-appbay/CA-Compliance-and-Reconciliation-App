@@ -413,7 +413,7 @@ func (q *Queries) VoucherItemsInPeriod(ctx context.Context, arg VoucherItemsInPe
 }
 
 const voucherLinesInPeriod = `-- name: VoucherLinesInPeriod :many
-SELECT v.id AS voucher_id, v.base_type, v.voucher_type, v.voucher_number, v.voucher_date, v.reference, v.reference_date,
+SELECT v.id AS voucher_id, v.guid AS voucher_guid, v.base_type, v.voucher_type, v.voucher_number, v.voucher_date, v.reference, v.reference_date,
        v.party_name, v.party_gstin, v.place_of_supply,
        coalesce((SELECT p.gst_reg_type FROM tally_ledgers p
                  WHERE p.company_id = v.company_id AND p.name = v.party_name AND p.deleted_at IS NULL LIMIT 1), '')::text AS party_reg_type,
@@ -441,6 +441,7 @@ type VoucherLinesInPeriodParams struct {
 
 type VoucherLinesInPeriodRow struct {
 	VoucherID     int64
+	VoucherGuid   string
 	BaseType      string
 	VoucherType   string
 	VoucherNumber string
@@ -471,6 +472,7 @@ func (q *Queries) VoucherLinesInPeriod(ctx context.Context, arg VoucherLinesInPe
 		var i VoucherLinesInPeriodRow
 		if err := rows.Scan(
 			&i.VoucherID,
+			&i.VoucherGuid,
 			&i.BaseType,
 			&i.VoucherType,
 			&i.VoucherNumber,

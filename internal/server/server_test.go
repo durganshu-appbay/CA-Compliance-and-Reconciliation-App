@@ -25,6 +25,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally/tallytest"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tds"
 )
 
 const password = "a long test password"
@@ -66,6 +67,7 @@ func newServerWithPool(t *testing.T, cfg config.Config) (http.Handler, *pgxpool.
 		Onboarding: onboarding.NewService(pool),
 		Documents:  docs,
 		Portal:     portalSvc,
+		TDS:        tds.NewService(pool, cfg.FVUDir),
 		Liability:  liability.NewService(pool),
 		Prepare:    prepare.NewService(pool),
 	}, static), pool

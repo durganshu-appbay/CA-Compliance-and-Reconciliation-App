@@ -23,6 +23,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tds"
 )
 
 // Services are what the handlers call.
@@ -36,6 +37,7 @@ type Services struct {
 	Portal     *portal.Service
 	Prepare    *prepare.Service
 	Liability  *liability.Service
+	TDS        *tds.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -90,6 +92,13 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Get("/findings", h.findings)
 				r.Get("/recon-runs", h.reconRuns)
 				r.Get("/liabilities", h.liabilities)
+				r.Get("/tds", h.tdsSettings)
+				r.Put("/tds/ledgers/{guid}/section", h.tdsLedgerSection)
+				r.Put("/tds/deductor", h.tdsDeductor)
+				r.Put("/tds/challans/{guid}", h.tdsChallan)
+				r.Get("/tds/statement", h.tdsStatement)
+				r.Get("/tds/statement/file", h.tdsStatementFile)
+				r.Post("/tds/statement/fvu", h.tdsValidate)
 			})
 		})
 	})

@@ -24,6 +24,11 @@ const kindLabels: Record<string, string> = {
   return_not_filed: 'Not in the filed return',
   prepared_differs: 'Differs from the books now',
   liability_shortfall: 'Tax short on the due date',
+  tds_rate_differs: 'TDS differs from the section rate',
+  form168_differs: 'TDS differs from Form 168',
+  form168_not_in_books: 'In Form 168, not in books',
+  form168_not_in_168: 'In books, not in Form 168',
+  form168_total_differs: 'Year TDS differs',
 }
 
 const stateLabels: Record<string, string> = { new: 'New', open: 'Still open', reopened: 'Reopened' }
@@ -36,6 +41,8 @@ const otherSide: Record<string, string> = {
   prepared_gstr1: 'Prepared',
   prepared_gstr3b: 'Prepared',
   liability: 'Paid by due date',
+  tds_rates: 'At section rate',
+  form168: 'Form 168',
 }
 
 const fieldLabels: Record<string, string> = {
