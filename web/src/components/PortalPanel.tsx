@@ -144,8 +144,8 @@ function Gstr1({ summary }: { summary: Gstr1Summary }) {
   return (
     <>
       <p>
-        {summary.b2bInvoices} B2B invoices and {summary.unregisteredGroups} groups of sales to unregistered customers. It is
-        compared with the books on the GSTR-1 reconciliation tab.
+        {plural(summary.b2bInvoices, 'B2B invoice')} and {plural(summary.unregisteredGroups, 'group')} of sales to unregistered
+        customers. It is compared with the books on the GSTR-1 reconciliation tab.
       </p>
       <Table>
         <TableHeader>
@@ -297,4 +297,9 @@ function Form26as({ summary }: { summary: Form26asSummary }) {
       )}
     </>
   )
+}
+
+// plural writes a count with its noun: "1 group", "2 groups".
+function plural(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? '' : 's'}`
 }

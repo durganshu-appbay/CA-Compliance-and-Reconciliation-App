@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/gstr1"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
@@ -72,7 +73,7 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, gstin, 
 	if err != nil {
 		return RunResult{}, err
 	}
-	vouchers, err := salesInPeriod(ctx, q, companyID, start, end)
+	all, err := books.Load(ctx, q, companyID, start, end)
 	if err != nil {
 		return RunResult{}, err
 	}
@@ -81,7 +82,7 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, gstin, 
 	if err != nil {
 		return RunResult{}, fmt.Errorf("read the stored filed return: %w", err)
 	}
-	findings := Compare(gstr1.FromBooks(vouchers), filed)
+	findings := Compare(gstr1.FromBooks(gstr1.Sales(all)), filed)
 
 	var res RunResult
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -193,8 +194,6 @@ func (s *Service) checkGSTIN(ctx context.Context, u auth.User, companyID int64, 
 	return nil
 }
 
-func pgDate(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} }
-
 func pgInt(p *money.Paise) pgtype.Int8 {
 	if p == nil {
 		return pgtype.Int8{}
@@ -207,86 +206,4 @@ func fromPgInt(v pgtype.Int8) *int64 {
 		return nil
 	}
 	return &v.Int64
-}
-
-// salesInPeriod reads the month's sales vouchers from the books for GSTR-1. A line's kind comes
-// from its ledger's category. A sales line carries its GST rate: the sales ledger's own, as
-// dated in Tally, else the single rate of the stock items booked to it. "needs CA check".
-func salesInPeriod(ctx context.Context, q *dbgen.Queries, companyID int64, start, end time.Time) ([]gstr1.BookVoucher, error) {
-	ps, pe := pgDate(start), pgDate(end)
-	rateRows, err := q.CompanyGSTRates(ctx, companyID)
-	if err != nil {
-		return nil, err
-	}
-	type dated struct {
-		from time.Time
-		bp   int64
-	}
-	rates := map[string][]dated{}
-	for _, r := range rateRows {
-		rates[r.MasterGuid] = append(rates[r.MasterGuid], dated{r.ApplicableFrom.Time, int64(r.IgstBp)})
-	}
-	rateOn := func(guid string, d time.Time) int64 {
-		var bp int64
-		for _, r := range rates[guid] { // in date order
-			if !r.from.After(d) {
-				bp = r.bp
-			}
-		}
-		return bp
-	}
-	itemRows, err := q.SalesItemsInPeriod(ctx, dbgen.SalesItemsInPeriodParams{CompanyID: companyID, PeriodStart: ps, PeriodEnd: pe})
-	if err != nil {
-		return nil, err
-	}
-	items := map[int64]map[string][]string{} // voucher, ledger: stock item GUIDs
-	for _, it := range itemRows {
-		if items[it.VoucherID] == nil {
-			items[it.VoucherID] = map[string][]string{}
-		}
-		items[it.VoucherID][it.LedgerName] = append(items[it.VoucherID][it.LedgerName], it.ItemGuid)
-	}
-	rows, err := q.SalesLinesInPeriod(ctx, dbgen.SalesLinesInPeriodParams{CompanyID: companyID, PeriodStart: ps, PeriodEnd: pe})
-	if err != nil {
-		return nil, err
-	}
-	kinds := map[string]string{"sales": "sales", "gst_igst": "igst", "gst_cgst": "cgst", "gst_sgst": "sgst", "gst_cess": "cess"}
-	var vouchers []gstr1.BookVoucher
-	var lastID int64
-	for _, r := range rows {
-		if r.VoucherID != lastID {
-			vouchers = append(vouchers, gstr1.BookVoucher{Number: r.VoucherNumber, Date: r.VoucherDate.Time,
-				PartyGSTIN: r.PartyGstin, POS: r.PlaceOfSupply})
-			lastID = r.VoucherID
-		}
-		v := &vouchers[len(vouchers)-1]
-		line := gstr1.BookLine{Kind: "other", Amount: money.Paise(r.AmountPaise)}
-		if k, ok := kinds[r.Category]; ok {
-			line.Kind = k
-		}
-		if r.LedgerName == r.PartyName {
-			line.Kind = "party"
-		}
-		if line.Kind == "sales" {
-			line.RateBP = rateOn(r.LedgerGuid, v.Date)
-			if line.RateBP == 0 {
-				line.RateBP = singleRate(items[r.VoucherID][r.LedgerName], func(g string) int64 { return rateOn(g, v.Date) })
-			}
-		}
-		v.Lines = append(v.Lines, line)
-	}
-	return vouchers, nil
-}
-
-// singleRate is the rate all the items share, or 0 when they have none or several.
-func singleRate(guids []string, rate func(string) int64) int64 {
-	var bp int64
-	for _, g := range guids {
-		r := rate(g)
-		if r == 0 || (bp != 0 && r != bp) {
-			return 0
-		}
-		bp = r
-	}
-	return bp
 }

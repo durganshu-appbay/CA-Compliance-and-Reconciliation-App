@@ -295,6 +295,46 @@ func (q *Queries) InsertGSTR3BValues(ctx context.Context, arg []InsertGSTR3BValu
 	return q.db.CopyFrom(ctx, []string{"gstr3b_values"}, []string{"firm_id", "read_id", "tbl", "row_key", "col", "place", "label", "paise"}, &iteratorForInsertGSTR3BValues{rows: arg})
 }
 
+// iteratorForInsertPreparedFields implements pgx.CopyFromSource.
+type iteratorForInsertPreparedFields struct {
+	rows                 []InsertPreparedFieldsParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertPreparedFields) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertPreparedFields) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].FormID,
+		r.rows[0].Position,
+		r.rows[0].Key,
+		r.rows[0].Section,
+		r.rows[0].Label,
+		r.rows[0].Paise,
+		r.rows[0].Formula,
+		r.rows[0].Inputs,
+		r.rows[0].Sources,
+	}, nil
+}
+
+func (r iteratorForInsertPreparedFields) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertPreparedFields(ctx context.Context, arg []InsertPreparedFieldsParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"prepared_form_fields"}, []string{"form_id", "position", "key", "section", "label", "paise", "formula", "inputs", "sources"}, &iteratorForInsertPreparedFields{rows: arg})
+}
+
 // iteratorForInsertTDSEntries implements pgx.CopyFromSource.
 type iteratorForInsertTDSEntries struct {
 	rows                 []InsertTDSEntriesParams

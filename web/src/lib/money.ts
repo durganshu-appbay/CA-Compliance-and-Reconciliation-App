@@ -37,3 +37,17 @@ export function groupRupees(text: string): string {
   if (!Number.isSafeInteger(paise)) return text
   return formatRupees(paise).replace('₹', '')
 }
+
+/**
+ * parsePaise reads typed rupees ("1,500", "-12.5", "₹0") into whole paise by splitting digits,
+ * never through floating point. It returns null for text that is not an amount with at most two
+ * decimal places.
+ */
+export function parsePaise(text: string): number | null {
+  const m = /^(-)?(\d[\d,]*)(?:\.(\d{1,2}))?$/.exec(text.trim().replace(/^(-?)₹\s*/, '$1'))
+  if (!m) return null
+  const digits = m[2].replace(/,/g, '').replace(/^0+(?=\d)/, '') + (m[3] ?? '').padEnd(2, '0')
+  const paise = Number(digits)
+  if (!Number.isSafeInteger(paise)) return null
+  return m[1] && paise !== 0 ? -paise : paise
+}

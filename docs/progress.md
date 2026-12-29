@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 4 of 6 (Spec 2): 4a (Tally pull, PR #16) and 4b (portal uploads, PR #17) are merged; CI green,
-no open PRs; 4c is next. Step 3 (Spec 1) is merged; its testing goes on.
+Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
+green. 4a to 4c are merged; 4d (GST reconciliation) is next. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
@@ -13,11 +13,10 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-23 Step 2 first slice (PR #3): Tally pull, GSTR-1 from books vs filed, findings screen
 - 2026-12-23 Spec 1 (PRs #4 to #8): 45 forms, 34 rules, 47 due dates, 38 documents; 1.8 passes
 - 2026-12-23 UI (PRs #9 to #12); uploads (PR #13); duplicate PAN or GSTIN field errors (#14, #15)
-- 2026-12-28 4a full Tally pull (PR #16): link, full and changes sync, masters, vouchers, trial
-  balance, bills, ledger categories, Books tab, scheduled River sync; GSTR-1 reads the synced books;
-  test data recorded from TallyPrime 7.2; checklist section 9 (Books) passed on the real server
-- 2026-12-29 4b portal uploads (PR #17): GSTR-2B JSON, filed GSTR-1 JSON and GSTR-3B PDF (go-pdfium),
-  Form 26AS/168 text read when uploaded on Documents; Portal data tab; old GSTR-1 upload route gone
+- 2026-12-28 4a Tally pull (PR #16): sync, masters, vouchers, trial balance, bills, Books tab
+- 2026-12-29 4b portal uploads (PR #17): GSTR-2B, filed GSTR-1/3B, Form 26AS/168 read; Portal data tab
+- 2026-12-29 4c GST forms (PR #18): GSTR-1 (portal JSON), GSTR-3B, PMT-06 from books and GSTR-2B;
+  every field keeps its sources; blanks entered by hand; Returns tab; shared books loader
 
 ## In progress
 
@@ -26,8 +25,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** add a Portal data section to the CA checklist and test it on the real server
-2. Check the GSTR-3B reader on one real filed GSTR-3B PDF (labels only), then 4c (GST forms)
+1. **Exact next step:** 4d GST reconciliation, then 4e to 4k
+2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
 ## Decisions
@@ -42,27 +41,19 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - UI: own router, local Inter, shadcn; answers wait for Save; dates typed DD-MM-YYYY
 - Documents stored unencrypted during development (differs from plan 1.7); every role may upload;
   the folder's setup moves into the Windows installer (by hand until then, docs/documents.md)
-- Spec 2 order: 4a Tally pull, 4b other-side uploads, 4c GST forms, 4d GST recon, 4e liability
-  ledger, 4f TDS, 4g payroll, 4h push, 4i annual forms, 4j web connector, 4k LLM
-- Spec 2: the plan's dependencies are approved (River, pg_trgm, excelize, go-pdfium, gosseract,
-  OpenJDK+FVU, LLM client); formats come from Tally's published help and real Tally replies
-- 4a: one Tally company per app company, picked on the first sync and checked by GUID each time;
-  scheduled sync off unless CA_TALLY_SYNC_EVERY is set; test company set up by XML import
-- 4a: River (not a plain timer), so one job runs even with several servers; its tables come from
-  River's own migrator after goose; a year never fully synced is skipped by the schedule
-- 4a, learnt from TallyPrime 7.2: `&#4;` in replies is removed; SVFROMDATE/SVTODATE are ignored,
-  so dates are filtered by formula; in Educational Mode $$Date reads only the 1st, 2nd and 31st,
-  so every limit is the 1st of a month; deletions raise the voucher alteration number too
-- 4a: a full sync rewrites every voucher (ledger renames do not alter vouchers); the trial
-  balance closes revenue ledgers into Profit & Loss A/c each year; stock is not in it
-- 4a: GSTR-1's rate for unregistered sales is the sales ledger's (else its stock items'); a tax
-  ledger's own rate (0 in TallyPrime 7.2) is only a fallback; a 0 rate is a note, not a group
-- 4a [ASSUMPTION]: every role may link, sync and choose a ledger category; no partitioning yet
-- 4b: layouts from public sources (GSTN sample GSTR-2B in india-compliance; two open-source 26AS
-  readers); all test files invented; AIS left out (its JSON needs an unofficial key)
-- 4b [ASSUMPTION]: GSTR-3B PDF read by the notified form's labels; blanks stay blank, highlighted
-- 4b: a portal file is read on upload, in the same transaction; refused when unreadable or for
-  another GSTIN, PAN or period; other types in those slots are stored as "not read"
+- Spec 2: order 4a pull, 4b uploads, 4c GST forms, 4d GST recon, 4e liability ledger, 4f TDS, 4g
+  payroll, 4h push, 4i annual forms, 4j web connector, 4k LLM; the plan's dependencies are approved
+- Spec 2 answers (2026-12-29): PR per sub-step merged on green; my tax values stored as data, marked
+  needs CA check; Tally writes only to the test company; FVU and Java allowed; payroll from a
+  salary-register template; a minimal CA-only push screen; LLM client tested on a fake; ITR JSON
+- 4a: one Tally company per app company (GUID checked); River schedule off unless set; full sync
+  rewrites vouchers; revenue closes into Profit & Loss A/c yearly; [ASSUMPTION] any role may sync
+- 4a, TallyPrime 7.2: `&#4;` removed; SV dates ignored, so formula filters on the 1st of a month
+  (Educational Mode); deletions raise the alteration number; GSTR-1 rate from the sales ledger
+- 4b: public layouts (GSTN sample GSTR-2B, open-source 26AS readers); invented test files; AIS
+  left out; [ASSUMPTION] GSTR-3B PDF by the notified form; files read on upload or refused
+- 4c [ASSUMPTION]: GSTR-1 and GSTR-3B mappings in internal/forms (B2CL limit is data); 4(A) and
+  4(D)(2) from the GSTR-2B summary; what the books cannot give is blank, entered by hand
 
 ## Open questions
 
