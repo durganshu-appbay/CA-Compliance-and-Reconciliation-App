@@ -260,6 +260,32 @@ async function request<T>(method: string, path: string, body?: unknown, rawBody?
   return (res.status === 204 ? undefined : await res.json()) as T
 }
 
+// Portal data: what was read from the portal downloads uploaded on the Documents tab. Amounts are
+// whole paise.
+export type PortalTaxes = { taxablePaise: number; igstPaise: number; cgstPaise: number; sgstPaise: number; cessPaise: number }
+export type Gstr2bSummary = {
+  generated: string
+  sections: ({ part: 'docdata' | 'docRejdata' | 'itcrev'; section: string; count: number } & PortalTaxes)[]
+  unread: string[]
+}
+export type Gstr1Summary = { b2bInvoices: number; b2b: PortalTaxes; unregisteredGroups: number; notes: string[] }
+export type Gstr3bCell = { table: string; row: string; column: string; place?: string; label: string; paise: number | null }
+export type Gstr3bSummary = { cells: Gstr3bCell[]; blanks: number; notFound: string[] }
+export type Form26asSummary = {
+  form: '26AS' | '168'
+  deductors: { part: 'I' | 'VI'; name: string; tan: string; entries: number; amountPaise: number; taxPaise: number; depositedPaise: number }[]
+  unreadParts: Record<string, number>
+}
+type PortalReadBase = { id: number; documentId: number; code: string; fileName: string; gstin: string; pan: string; period: string; readBy: string; readAt: string }
+export type PortalRead = PortalReadBase &
+  (
+    | { kind: 'gstr2b'; summary: Gstr2bSummary }
+    | { kind: 'gstr1'; summary: Gstr1Summary }
+    | { kind: 'gstr3b'; summary: Gstr3bSummary }
+    | { kind: 'form26as'; summary: Form26asSummary }
+    | { kind: 'not_read'; summary: { reason: string } }
+  )
+
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -297,8 +323,7 @@ export const api = {
     request<{ ledgers: LedgerCategory[]; categories: { code: string; label: string }[] }>('GET', `/companies/${id}/books/ledgers`),
   setLedgerCategory: (id: number, guid: string, category: string) =>
     request<void>('PUT', `/companies/${id}/books/ledgers/${encodeURIComponent(guid)}/category`, { category }),
-  uploadFiled: (companyId: number, fileText: string) =>
-    request<{ id: number; gstin: string; period: string }>('POST', `/companies/${companyId}/filed-returns`, undefined, fileText),
+  portal: (id: number) => request<PortalRead[]>('GET', `/companies/${id}/portal`),
   reconcile: (companyId: number, gstin: string, period: string) =>
     request<RunResult>('POST', `/companies/${companyId}/reconcile`, { gstin, period }),
   // null when no reconciliation has been run yet (the server answers 204). Not undefined:

@@ -7,6 +7,7 @@ import { DocumentsList } from '@/components/DocumentsList'
 import { FindingsTable } from '@/components/FindingsTable'
 import { FormsList } from '@/components/FormsList'
 import { OnboardingForm } from '@/components/OnboardingForm'
+import { PortalPanel } from '@/components/PortalPanel'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -27,6 +28,7 @@ const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'forms', label: 'Forms' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'documents', label: 'Documents' },
+  { id: 'portal', label: 'Portal data' },
   { id: 'books', label: 'Books' },
   { id: 'gstr1', label: 'GSTR-1 reconciliation' },
 ]
@@ -114,6 +116,7 @@ function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
       {tab === 'forms' && <FormsList companyId={company.id} />}
       {tab === 'calendar' && <CalendarView companyId={company.id} />}
       {tab === 'documents' && <DocumentsList companyId={company.id} />}
+      {tab === 'portal' && <PortalPanel companyId={company.id} />}
       {tab === 'books' && <BooksPanel companyId={company.id} />}
       {tab === 'gstr1' && <Gstr1Panel company={company} />}
     </div>
@@ -124,13 +127,9 @@ function Gstr1Panel({ company }: { company: Company }) {
   const queryClient = useQueryClient()
   const [month, setMonth] = useState('')
   const [gstin, setGstin] = useState(company.gstins[0] ?? '')
-  const [file, setFile] = useState<File | null>(null)
 
   const findings = useQuery({ queryKey: ['findings', company.id], queryFn: () => api.findings(company.id) })
 
-  const upload = useMutation({
-    mutationFn: async () => api.uploadFiled(company.id, await file!.text()),
-  })
   const reconcile = useMutation({
     mutationFn: () => api.reconcile(company.id, gstin, month),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['findings', company.id] }),
@@ -177,22 +176,20 @@ function Gstr1Panel({ company }: { company: Company }) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-semibold">2. Upload filed GSTR-1</CardTitle>
+            <CardTitle className="text-sm font-semibold">2. Filed GSTR-1</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <Label htmlFor="filed" className="text-sm font-normal text-muted-foreground">
-              The GSTR-1 JSON downloaded from the GST portal
-            </Label>
-            <Input id="filed" type="file" accept=".json,application/json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            <Button disabled={!file || upload.isPending} onClick={() => upload.mutate()}>
-              {upload.isPending ? 'Uploading…' : 'Upload'}
-            </Button>
-            {upload.isSuccess && (
-              <p className="text-sm">
-                Uploaded GSTR-1 for {upload.data.gstin}, {upload.data.period}.
-              </p>
-            )}
-            {upload.isError && <p className="text-sm text-destructive">{errorText(upload.error)}</p>}
+            <p className="text-sm text-muted-foreground">
+              Upload the GSTR-1 JSON downloaded from the GST portal on the{' '}
+              <Link href={companyPath(company.id, 'documents')} className="text-primary underline">
+                Documents tab
+              </Link>
+              , under the month's GST portal downloads. What was read is on the{' '}
+              <Link href={companyPath(company.id, 'portal')} className="text-primary underline">
+                Portal data tab
+              </Link>
+              .
+            </p>
           </CardContent>
         </Card>
 

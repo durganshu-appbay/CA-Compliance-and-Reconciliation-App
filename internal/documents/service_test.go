@@ -148,6 +148,7 @@ func TestUploadAndDownloadGiveIdenticalBytes(t *testing.T) {
 		{"ledger.csv", "text/csv", csv},
 		{"ledger.json", "application/json", json},
 		{"ledger.xml", "application/xml", xml},
+		{"form26as.txt", "text/plain", csv},
 	}
 	for _, c := range cases {
 		got, err := f.s.Upload(ctx, f.u, f.compID, "PAN", "", c.name, c.data)
@@ -232,6 +233,7 @@ func TestWrongTypeAndSizeAreRefused(t *testing.T) {
 		"data.json":     []byte(`{"unclosed": `),
 		"data.xml":      []byte(`<a><b></a>`),
 		"data.csv":      []byte("a,b\x00c"),
+		"data.txt":      []byte("a^b\x00c"),
 		"setup.exe":     pdf,
 		"no-extension":  pdf,
 		"large.pdf":     append([]byte("%PDF-"), make([]byte, documents.MaxSize)...),

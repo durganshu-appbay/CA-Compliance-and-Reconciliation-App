@@ -49,9 +49,26 @@ type File struct {
 }
 
 type Service struct {
-	pool  *pgxpool.Pool
-	store Store
+	pool   *pgxpool.Pool
+	store  Store
+	reader Reader
 }
+
+// Reader reads what the app understands of an uploaded file (package portal reads the portal
+// downloads). Prepare runs before anything is stored and may refuse the file with a
+// ValidationError; it returns nil for documents it does not read. The Reading is saved in the
+// transaction that records the file, so a file and what was read from it are stored together.
+type Reader interface {
+	Prepare(ctx context.Context, u auth.User, companyID int64, f File, data []byte) (Reading, error)
+}
+
+// Reading is what a Reader read from one file, ready to be saved.
+type Reading interface {
+	Save(ctx context.Context, tx pgx.Tx, fileID int64) error
+}
+
+// ReadWith sets the Reader used on every upload and replace.
+func (s *Service) ReadWith(r Reader) { s.reader = r }
 
 func NewService(pool *pgxpool.Pool, store Store) *Service { return &Service{pool: pool, store: store} }
 
@@ -94,7 +111,11 @@ func (s *Service) Upload(ctx context.Context, u auth.User, companyID int64, code
 		return File{}, err
 	}
 	f.Code, f.Period = code, period
-	return s.save(ctx, u, companyID, f, data, nil)
+	reading, err := s.prepare(ctx, u, companyID, f, data)
+	if err != nil {
+		return File{}, err
+	}
+	return s.save(ctx, u, companyID, f, data, nil, reading)
 }
 
 // Replace stores a new file in place of a current one: the old record is marked removed (its
@@ -113,7 +134,11 @@ func (s *Service) Replace(ctx context.Context, u auth.User, companyID, fileID in
 		return File{}, err
 	}
 	f.Code, f.Period = old.DocumentCode, old.Period.String
-	return s.save(ctx, u, companyID, f, data, &old)
+	reading, err := s.prepare(ctx, u, companyID, f, data)
+	if err != nil {
+		return File{}, err
+	}
+	return s.save(ctx, u, companyID, f, data, &old, reading)
 }
 
 // Remove marks a current file removed. The file and its record are kept, so the history stays.
@@ -162,6 +187,13 @@ func (s *Service) Open(ctx context.Context, u auth.User, companyID, fileID int64
 	return File{ID: doc.ID, Code: doc.DocumentCode, Period: doc.Period.String, Name: doc.OriginalName, Type: doc.FileType, Size: doc.Size}, rc, nil
 }
 
+func (s *Service) prepare(ctx context.Context, u auth.User, companyID int64, f File, data []byte) (Reading, error) {
+	if s.reader == nil {
+		return nil, nil
+	}
+	return s.reader.Prepare(ctx, u, companyID, f, data)
+}
+
 // checkFile checks the name, size and content of an upload and returns what is known of it.
 func checkFile(name string, data []byte) (File, error) {
 	safe, ok := safeName(name)
@@ -181,10 +213,10 @@ func checkFile(name string, data []byte) (File, error) {
 	return File{Name: safe, Type: typ, Size: int64(len(data))}, nil
 }
 
-// save writes the file, then its record (and, for a replace, the old record's removal) and the
-// audit entry in one transaction. If the record cannot be saved the file is deleted again, so a
+// save writes the file, then its record (and, for a replace, the old record's removal), what
+// was read from it, and the audit entry in one transaction. If the record cannot be saved the file is deleted again, so a
 // failed upload leaves nothing behind.
-func (s *Service) save(ctx context.Context, u auth.User, companyID int64, f File, data []byte, replaces *dbgen.GetCompanyDocumentRow) (File, error) {
+func (s *Service) save(ctx context.Context, u auth.User, companyID int64, f File, data []byte, replaces *dbgen.GetCompanyDocumentRow, reading Reading) (File, error) {
 	key, err := newKey(u.FirmID, companyID)
 	if err != nil {
 		return File{}, err
@@ -216,6 +248,11 @@ func (s *Service) save(ctx context.Context, u auth.User, companyID int64, f File
 			return err
 		}
 		f.ID, f.UploadedAt, f.UploadedBy = row.ID, row.UploadedAt.Time, u.Name
+		if reading != nil {
+			if err := reading.Save(ctx, tx, row.ID); err != nil {
+				return err
+			}
+		}
 		action := "upload"
 		if replaces != nil {
 			action = "replace"

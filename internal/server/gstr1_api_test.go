@@ -51,7 +51,8 @@ func TestGSTR1FlowThroughTheAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := do(h, http.MethodPost, base+"/filed-returns", string(filed), c); rec.Code != http.StatusOK {
+	// The filed GSTR-1 is uploaded on the Documents tab, as a GST portal download for the month.
+	if rec := upload(h, base+"/document-files?code=GST_FILED&period=2026-05", "gstr1-may.json", filed, c); rec.Code != http.StatusOK {
 		t.Fatalf("upload: %d %s", rec.Code, rec.Body)
 	}
 
@@ -151,8 +152,6 @@ func TestGSTR1APIErrors(t *testing.T) {
 		{"trial balance before linking", http.MethodGet, base + "/books/trial-balance?fy=2026-27", "", http.StatusConflict},
 		{"bills without a date", http.MethodGet, base + "/books/bills", "", http.StatusBadRequest},
 		{"category of an unknown ledger", http.MethodPut, base + "/books/ledgers/nope/category", `{"category":"tds"}`, http.StatusBadRequest},
-		{"upload not GSTR-1", http.MethodPost, base + "/filed-returns", `{"hello":"world"}`, http.StatusBadRequest},
-		{"upload another GSTIN", http.MethodPost, base + "/filed-returns", `{"gstin":"29AABCK1234L1Z2","fp":"052026"}`, http.StatusBadRequest},
 		{"reconcile bad period", http.MethodPost, base + "/reconcile", `{"gstin":"27AAACS1234Q1Z5","period":"May"}`, http.StatusBadRequest},
 		{"reconcile without upload", http.MethodPost, base + "/reconcile", `{"gstin":"27AAACS1234Q1Z5","period":"2026-05"}`, http.StatusConflict},
 	}

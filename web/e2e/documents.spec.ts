@@ -39,7 +39,7 @@ test('upload, view, replace and remove a document; monthly files stay in their m
 
   // A file that is not what its name says is refused, with a clear message.
   await choose(page, pan.getByRole('button', { name: 'Upload PAN' }), 'not-really.pdf', Buffer.from('MZ an invented program'))
-  await expect(pan.getByRole('alert')).toHaveText('This file is not a PDF, JPG, PNG, XLSX, CSV, JSON or XML file.')
+  await expect(pan.getByRole('alert')).toHaveText('This file is not a PDF, JPG, PNG, XLSX, CSV, JSON, XML or TXT file.')
   await expect(pan.getByTestId('document-file')).toHaveCount(1)
 
   // Replace.

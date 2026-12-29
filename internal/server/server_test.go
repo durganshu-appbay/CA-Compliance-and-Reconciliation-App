@@ -18,6 +18,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database/dbtest"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
@@ -52,13 +53,17 @@ func newServerWithPool(t *testing.T, cfg config.Config) (http.Handler, *pgxpool.
 	if err != nil {
 		t.Fatal(err)
 	}
+	docs := documents.NewService(pool, store)
+	portalSvc := portal.NewService(pool)
+	docs.ReadWith(portalSvc) // portal downloads are read when uploaded
 	return server.New(cfg, server.Services{
 		Auth:       svc,
 		Companies:  companies.NewService(pool),
 		Tally:      tally.NewService(pool, tally.NewClient(fake.URL)),
 		Recon:      recon.NewService(pool),
 		Onboarding: onboarding.NewService(pool),
-		Documents:  documents.NewService(pool, store),
+		Documents:  docs,
+		Portal:     portalSvc,
 	}, static), pool
 }
 

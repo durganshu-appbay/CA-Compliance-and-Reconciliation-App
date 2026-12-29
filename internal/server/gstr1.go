@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -16,9 +15,6 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 )
 
-// maxUpload is the largest filed return accepted.
-const maxUpload = 20 << 20
-
 func (h handlers) listCompanies(w http.ResponseWriter, r *http.Request) {
 	list, err := h.Companies.List(r.Context(), auth.UserFrom(r.Context()).FirmID)
 	if err != nil {
@@ -26,24 +22,6 @@ func (h handlers) listCompanies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, list)
-}
-
-func (h handlers) uploadFiled(w http.ResponseWriter, r *http.Request) {
-	id, ok := companyID(w, r)
-	if !ok || !requireJSON(w, r) {
-		return
-	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxUpload))
-	if err != nil {
-		http.Error(w, "the file is too large", http.StatusRequestEntityTooLarge)
-		return
-	}
-	fr, err := h.Recon.UploadFiled(r.Context(), auth.UserFrom(r.Context()), id, data)
-	if err != nil {
-		reconError(w, r, err)
-		return
-	}
-	writeJSON(w, fr)
 }
 
 func (h handlers) reconcile(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +64,7 @@ func reconError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, companies.ErrNotFound):
 		http.NotFound(w, r)
-	case errors.Is(err, recon.ErrInvalidFile), errors.Is(err, recon.ErrGSTINNotCompanys), errors.Is(err, recon.ErrBadPeriod):
+	case errors.Is(err, recon.ErrGSTINNotCompanys), errors.Is(err, recon.ErrBadPeriod):
 		http.Error(w, msg, http.StatusBadRequest)
 	case errors.Is(err, recon.ErrNoFiledReturn), errors.Is(err, recon.ErrNoBooks):
 		http.Error(w, msg, http.StatusConflict)
@@ -128,4 +106,22 @@ func readJSONLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) b
 		return false
 	}
 	return true
+}
+
+// portalData lists what was read from the company's portal downloads.
+func (h handlers) portalData(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	reads, err := h.Portal.List(r.Context(), auth.UserFrom(r.Context()), id)
+	if errors.Is(err, companies.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		serverError(w, r, "portal data", err)
+		return
+	}
+	writeJSON(w, reads)
 }

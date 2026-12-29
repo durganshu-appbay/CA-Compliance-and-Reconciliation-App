@@ -1,0 +1,46 @@
+^Form 168 - Annual Tax Statement^
+File Creation Date^Permanent Account Number (PAN)^Current Status of PAN^Tax Year^Name of Assessee^Address Line 1^Address Line 2^Address Line 3^Address Line 4^Address Line 5^Statecode^Pin Code
+15-05-2027^AAACS1234Q^Active^2026-27^SHREE TEST TRADERS PVT LTD^12 TEST ROAD^^^PUNE^^27^411001
+
+^PART I - Details of Tax Deducted at Source^
+Sr. No.^Name of Deductor^TAN of Deductor^^^^^Total Amount Paid / Credited(₹)^Total Tax Deducted(₹)^Total TDS Deposited(₹)
+1^ALPHA TEST BUYERS LIMITED^PNEA12345B^^^^^150000.00^3000.00^3000.00
+^Sr. No.^Section Code^Transaction Date^Status of Booking^Date of Booking^Remarks**^Amount Paid / Credited(₹)^Tax Deducted(₹)^TDS Deposited(₹)
+^1^1024^15-Jun-2026^F^20-Aug-2026^-^100000.00^2000.00^2000.00
+^2^1024^15-Sep-2026^F^20-Nov-2026^-^50000.00^1000.00^1000.00
+
+2^BETA INVENTED SERVICES PVT LTD^MUMB54321C^^^^^85000.00^8500.00^8500.00
+^Sr. No.^Section Code^Transaction Date^Status of Booking^Date of Booking^Remarks**^Amount Paid / Credited(₹)^Tax Deducted(₹)^TDS Deposited(₹)
+^1^1027^30-Jun-2026^F^10-Aug-2026^-^100000.00^10000.00^10000.00
+^2^1027^31-Dec-2026^U^-^G^(15000.00)^(1500.00)^(1500.00)
+
+^PART-II - Details of Tax Deducted at Source for 15G / 15H^
+^No Transactions Present^
+
+^PART-III - Details of Transactions under Proviso to section 194B/First Proviso to sub-section (1) of section 194R/ Proviso to sub-section(1) of section 194S/ Sub-section (2) of section 194BA^
+^No Transactions Present^
+
+^PART-IV - Details of Tax Deducted at Source u/s 194IA/ 194IB /194M/194S (For Seller/Landlord of Property/Contractors or Professionals/Seller of Virtual Digital Asset)^
+^No Transactions Present^
+
+^PART-V - Details of Transactions under Proviso to sub-section(1) of section 194S as per Form-26QE (For Seller of Virtual Digital Asset)^
+^No Transactions Present^
+
+^PART VI - Details of Tax Collected at Source^
+Sr. No.^Name of Collector^TAN of Collector^^^^^Total Amount Paid / Debited(₹)^Total Tax Collected(₹)^Total TCS Deposited(₹)
+1^GAMMA TEST STEEL LIMITED^NGPG67890D^^^^^520000.00^520.00^520.00
+^Sr. No.^Section Code^Transaction Date^Status of Booking^Date of Booking^Remarks**^Amount Paid / Debited(₹)^Tax Collected(₹)^TCS Deposited(₹)
+^1^1066^12-Feb-2027^F^25-Apr-2027^-^520000.00^520.00^520.00
+
+^PART-VII - Details of Paid Refund^
+Sr. No.^Assessment Year^Mode^Refund Issued^Nature of Refund^Amount of Refund(₹)^Interest(₹)^Date of Payment^Remarks
+1^2026-27^ECS^CPC^Tax Refund^12000.00^480.00^10-Oct-2026^-
+
+^PART-VIII - Details of Tax Deducted at Source u/s 194IA/ 194IB/194M/194S (For Buyer/Tenant of Property /Person making payment to contractors or Professionals / Buyer of Virtual Digital Asset)^
+^No Transactions Present^
+
+^PART-IX - Details of Transactions/Demand Payments under Proviso to sub section (1) of section 194S as per Form 26QE (For Buyer of Virtual Digital Asset)^
+^No Transactions Present^
+
+^PART X (a) - TDS/TCS Defaults (Processing of Statements)^
+^No Transactions Present^

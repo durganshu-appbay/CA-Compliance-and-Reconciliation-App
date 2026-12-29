@@ -17,7 +17,7 @@ const groups: { key: DocumentResult['group']; title: string }[] = [
 ]
 
 const maxSize = 25 * 1024 * 1024
-const accept = '.pdf,.jpg,.jpeg,.png,.xlsx,.csv,.json,.xml'
+const accept = '.pdf,.jpg,.jpeg,.png,.xlsx,.csv,.json,.xml,.txt'
 // PDFs and images open in the browser ("View"); other files are downloaded.
 const viewable = new Set(['application/pdf', 'image/png', 'image/jpeg'])
 
