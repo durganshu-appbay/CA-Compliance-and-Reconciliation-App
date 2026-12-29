@@ -13,6 +13,7 @@ import (
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
@@ -176,5 +177,67 @@ func (h handlers) liabilities(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "liabilities", err)
 	default:
 		writeJSON(w, v)
+	}
+}
+
+// payrollMonth is a month's ECR and ESIC lines (?period=YYYY-MM).
+func (h handlers) payrollMonth(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	m, err := h.Payroll.Get(r.Context(), auth.UserFrom(r.Context()), id, r.URL.Query().Get("period"))
+	if err != nil {
+		payrollError(w, r, err)
+		return
+	}
+	writeJSON(w, m)
+}
+
+func (h handlers) payrollECR(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	period := r.URL.Query().Get("period")
+	text, err := h.Payroll.ECRFile(r.Context(), auth.UserFrom(r.Context()), id, period)
+	if err != nil {
+		payrollError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="ECR-`+period+`.txt"`)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write([]byte(text))
+}
+
+func (h handlers) payrollESIC(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	period := r.URL.Query().Get("period")
+	data, err := h.Payroll.ESICFile(r.Context(), auth.UserFrom(r.Context()), id, period)
+	if err != nil {
+		payrollError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", `attachment; filename="ESIC-`+period+`.xlsx"`)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(data)
+}
+
+func payrollError(w http.ResponseWriter, r *http.Request, err error) {
+	msg := strings.TrimPrefix(err.Error(), "payroll: ")
+	switch {
+	case errors.Is(err, companies.ErrNotFound):
+		http.NotFound(w, r)
+	case errors.Is(err, payroll.ErrBadPeriod):
+		http.Error(w, msg, http.StatusBadRequest)
+	case errors.Is(err, payroll.ErrNoRegister), errors.Is(err, payroll.ErrNoRate):
+		http.Error(w, msg, http.StatusConflict)
+	default:
+		serverError(w, r, "payroll", err)
 	}
 }

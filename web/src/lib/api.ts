@@ -290,6 +290,7 @@ export type PortalRead = PortalReadBase &
     | { kind: 'gstr1'; summary: Gstr1Summary }
     | { kind: 'gstr3b'; summary: Gstr3bSummary }
     | { kind: 'form26as'; summary: Form26asSummary }
+    | { kind: 'salary_register'; summary: { employees: number; grossPaise: number } }
     | { kind: 'not_read'; summary: { reason: string } }
   )
 
@@ -378,6 +379,16 @@ export type TdsLine = { voucher: string; date: string; party: string; pan: strin
 export type TdsStatement = { fy: string; quarter: string; problems: string[]; lines: TdsLine[]; unpaid: TdsLine[]; ready: boolean }
 export type FvuResult = { valid: boolean; errors: string[] | null; note: string }
 
+// Payroll returns (plan 2.3). ECR amounts are whole rupees; ESIC amounts are paise.
+export type PayrollMonth = {
+  period: string
+  fileName: string
+  ecr: { uan: string; name: string; gross: number; epfWages: number; epsWages: number; edliWages: number; eeShare: number; epsShare: number; erShare: number; ncpDays: number }[]
+  esic: { ip: string; name: string; days: number; wagesPaise: number; employeePaise: number; employerPaise: number; reason: string; lastWorkingDay: string }[]
+  problems: string[]
+  totals: Record<string, number>
+}
+
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -428,6 +439,8 @@ export const api = {
     request<RunResult>('POST', `/companies/${companyId}/reconcile`, { pair, gstin, period }),
   liabilities: (companyId: number, fy: string, asOf: string) =>
     request<LiabilityView>('GET', `/companies/${companyId}/liabilities?fy=${fy}&asOf=${asOf}`),
+  payroll: (id: number, period: string) => request<PayrollMonth>('GET', `/companies/${id}/payroll?period=${period}`),
+  payrollFileUrl: (id: number, period: string, file: 'ecr' | 'esic') => `/api/companies/${id}/payroll/${file}?period=${period}`,
   tdsSettings: (id: number, fy: string) => request<TdsSettings>('GET', `/companies/${id}/tds?fy=${fy}`),
   setTdsSection: (id: number, guid: string, section: string) =>
     request<void>('PUT', `/companies/${id}/tds/ledgers/${encodeURIComponent(guid)}/section`, { section }),

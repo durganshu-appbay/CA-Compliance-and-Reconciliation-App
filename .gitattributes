@@ -2,3 +2,5 @@
 *.png binary
 # Form 26AS text files keep the CRLF line endings TRACES writes.
 internal/portal/form26as/testdata/*.txt -text
+# The salary register test file keeps the CRLF line endings of a spreadsheet export.
+internal/payroll/testdata/*.csv -text

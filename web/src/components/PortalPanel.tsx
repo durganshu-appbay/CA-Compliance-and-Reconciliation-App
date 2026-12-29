@@ -20,6 +20,7 @@ const kindTitle: Record<PortalRead['kind'], string> = {
   gstr1: 'Filed GSTR-1',
   gstr3b: 'Filed GSTR-3B',
   form26as: 'Annual tax statement',
+  salary_register: 'Salary register',
   not_read: 'Not read',
 }
 
@@ -61,6 +62,11 @@ export function PortalPanel({ companyId }: { companyId: number }) {
             {r.kind === 'gstr1' && <Gstr1 summary={r.summary} />}
             {r.kind === 'gstr3b' && <Gstr3b summary={r.summary} />}
             {r.kind === 'form26as' && <Form26as summary={r.summary} />}
+            {r.kind === 'salary_register' && (
+              <p>
+                {plural(r.summary.employees, 'employee')}, gross wages {money(r.summary.grossPaise)}. The ECR and ESIC files are on the Payroll tab.
+              </p>
+            )}
             {r.kind === 'not_read' && <p>This file is stored but not read. {r.summary.reason}</p>}
           </div>
         </Panel>

@@ -1,0 +1,5 @@
+employee_code,name,uan,esic_ip,gross_wages,epf_wages,days_paid,ncp_days,eps_member,last_working_day,esic_reason
+E001,Asha Test,100000000001,1000000001,18000.00,15000.00,30,0,Y,,
+E002,Ravi Example,100000000002,,32000.00,25000.00,28,2,Y,,
+E003,Meena Sample,100000000003,1000000003,12500.50,12500.50,31,0,N,,
+E004,Kiran Demo,,1000000004,9000.00,9000.00,15,15,Y,15-04-2026,2

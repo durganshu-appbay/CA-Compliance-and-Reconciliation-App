@@ -87,7 +87,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
-`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/onboarding` (questions), `internal/documents` (uploads),
+`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/payroll` (ECR, ESIC), `internal/onboarding` (questions), `internal/documents` (uploads),
 `internal/portal` (portal downloads read on upload), `internal/books` (books loader), `internal/forms/{gstr3b,prepare}`,
 `tools/e2eserver`, `tools/tallyrecord`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 
@@ -111,6 +111,7 @@ internal/books/       Spec 2: loads the synced books for a period, for forms and
 internal/recon/       Spec 2: reconciliation (pairs, finding states, forward check)
 internal/liability/   Spec 2: liability ledger (GST set-off, TDS, carry-forward, interest)
 internal/tds/         Spec 2: Form 140 (old 26Q), FVU check, TDS rate check, Form 168 reconciliation
+internal/payroll/     Spec 2: salary register template, EPF ECR and ESIC file
 internal/review/      Spec 3
 internal/reports/     Spec 4
 db/migrations/        goose migrations

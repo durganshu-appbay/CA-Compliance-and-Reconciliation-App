@@ -28,6 +28,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/gstr1"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
@@ -43,6 +44,7 @@ const (
 	KindGSTR3B   = "gstr3b"
 	KindGSTR2B   = "gstr2b"
 	KindForm26AS = "form26as"
+	KindSalary   = "salary_register"
 	KindNotRead  = "not_read"
 )
 
@@ -99,6 +101,12 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, f d
 			return nil, refuse("This Form %s is for %s, not %s.", st.Form, st.Year, f.Period)
 		}
 		return form26asReading{base, st}, nil
+	case f.Code == "SALARY_REGISTER" && f.Type == "text/csv":
+		emps, err := payroll.Read(data)
+		if err != nil {
+			return nil, refuse("This is not a salary register in the app's template: %s.", detail(err, payroll.ErrNotRegister))
+		}
+		return salaryReading{base, emps}, nil
 	case f.Code == "GSTR2B" || f.Code == "GST_FILED" || f.Code == "FORM168_AIS":
 		return notRead{base, whyNotRead(f)}, nil
 	}
@@ -359,6 +367,32 @@ func (g form26asReading) Save(ctx context.Context, tx pgx.Tx, fileID int64) erro
 		entries[i].ReadID = id
 	}
 	_, err = q.InsertTDSEntries(ctx, entries)
+	return err
+}
+
+type salaryReading struct {
+	reading
+	emps []payroll.Employee
+}
+
+func (g salaryReading) Save(ctx context.Context, tx pgx.Tx, fileID int64) error {
+	q := dbgen.New(tx)
+	var gross money.Paise
+	for _, e := range g.emps {
+		gross += e.Gross
+	}
+	id, err := g.save(ctx, q, tx, fileID, KindSalary, "", "", map[string]any{"employees": len(g.emps), "grossPaise": int64(gross)})
+	if err != nil {
+		return err
+	}
+	rows := make([]dbgen.InsertSalaryRowsParams, len(g.emps))
+	for i, e := range g.emps {
+		rows[i] = dbgen.InsertSalaryRowsParams{FirmID: g.user.FirmID, ReadID: id, Position: int32(i), EmployeeCode: e.Code,
+			Name: e.Name, Uan: e.UAN, EsicIp: e.ESICIP, GrossPaise: int64(e.Gross), EpfWagesPaise: int64(e.EPFWages),
+			DaysPaid: int32(e.DaysPaid), NcpDays: int32(e.NCPDays), EpsMember: e.EPSMember, LastWorkingDay: pgDate(e.LastWorkingDay),
+			EsicReason: e.ESICReason}
+	}
+	_, err = q.InsertSalaryRows(ctx, rows)
 	return err
 }
 
