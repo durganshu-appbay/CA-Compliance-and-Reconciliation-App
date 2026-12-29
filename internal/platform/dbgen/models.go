@@ -430,6 +430,24 @@ type ReconRun struct {
 	Closed        []byte
 }
 
+type SalaryRow struct {
+	ID             int64
+	FirmID         int64
+	ReadID         int64
+	Position       int32
+	EmployeeCode   string
+	Name           string
+	Uan            string
+	EsicIp         string
+	GrossPaise     int64
+	EpfWagesPaise  int64
+	DaysPaid       int32
+	NcpDays        int32
+	EpsMember      bool
+	LastWorkingDay pgtype.Date
+	EsicReason     string
+}
+
 type Session struct {
 	TokenHash []byte
 	UserID    int64

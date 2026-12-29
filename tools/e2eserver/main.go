@@ -29,6 +29,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
@@ -136,6 +137,7 @@ func run() error {
 		Onboarding: onboarding.NewService(pool),
 		Documents:  docs,
 		Portal:     portalSvc,
+		Payroll:    payroll.NewService(pool),
 		TDS:        tds.NewService(pool, cfg.FVUDir),
 		Liability:  liability.NewService(pool),
 		Prepare:    prepare.NewService(pool),

@@ -18,6 +18,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
@@ -38,6 +39,7 @@ type Services struct {
 	Prepare    *prepare.Service
 	Liability  *liability.Service
 	TDS        *tds.Service
+	Payroll    *payroll.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -92,6 +94,9 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Get("/findings", h.findings)
 				r.Get("/recon-runs", h.reconRuns)
 				r.Get("/liabilities", h.liabilities)
+				r.Get("/payroll", h.payrollMonth)
+				r.Get("/payroll/ecr", h.payrollECR)
+				r.Get("/payroll/esic", h.payrollESIC)
 				r.Get("/tds", h.tdsSettings)
 				r.Put("/tds/ledgers/{guid}/section", h.tdsLedgerSection)
 				r.Put("/tds/deductor", h.tdsDeductor)

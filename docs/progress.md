@@ -3,7 +3,7 @@
 ## Current step
 
 Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
-green. 4a to 4f are merged; 4g (payroll) is next. Step 3 (Spec 1) testing goes on.
+green. 4a to 4g are merged; 4h (push to Tally) is next. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
@@ -12,12 +12,11 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-22/23 Step 1 foundation (PR #2); step 2 GSTR-1 slice (PR #3); Spec 1 (PRs #4 to #15):
   45 forms, 34 rules, 47 due dates, 38 documents, UI, uploads
 - 2026-12-28/29 4a Tally pull (PR #16); 4b portal uploads read on Documents, Portal data tab (PR #17)
-- 2026-12-29 4c GST forms (PR #18): GSTR-1 JSON, GSTR-3B, PMT-06; field sources; blanks by hand
-- 2026-12-29 4d GST reconciliation (PR #19): purchases vs GSTR-2B (exact and pg_trgm probable match),
-  prepared vs filed GSTR-3B, prepared forms vs books now; findings new/open/reopened/closed, affects
-- 2026-12-29 4e liability ledger (PR #20): GST after set-off, TDS; carry-forward, interest, findings
+- 2026-12-29 4c GST forms (PR #18); 4d GST recon (PR #19): purchases vs GSTR-2B, prepared vs filed
+  GSTR-3B, forms vs books, finding states, affects; 4e liability ledger (PR #20), interest
 - 2026-12-29 4f TDS (PR #21): Form 140 (old 26Q) per quarter from the books, FVU 1.2 check; TDS
   rate check; Form 168 vs TDS receivable; section codes, challans, deductor details; TDS tab
+- 2026-12-29 4g payroll (PR #22): salary register CSV template; EPF ECR, ESIC .xlsx; Payroll tab
 
 ## In progress
 
@@ -26,7 +25,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 4g payroll (salary register template, EPF ECR, ESIC), then 4h to 4k
+1. **Exact next step:** 4h push to Tally (CA approval, preview, tag, log, re-pull), then 4i to 4k
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
@@ -62,6 +61,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 4f: Form 140 layout from Protean's format v1.1 (22-07-2026); FVU 1.2 runs by command line (needs
   Java, a desktop, CA_FVU_DIR); FVU makes the upload file only with the TAN's .csi from the portal
 - 4f [ASSUMPTION]: section codes per TDS ledger chosen by a person; rates from memory (data)
+- 4g [ASSUMPTION]: ECR 2.0 text layout and ESIC columns from public guides, not yet checked
+  against EPFO's or ESIC's official file; EPF/EPS/ESI rates and ceilings from memory (data)
 
 ## Open questions
 

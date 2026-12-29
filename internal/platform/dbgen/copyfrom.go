@@ -335,6 +335,51 @@ func (q *Queries) InsertPreparedFields(ctx context.Context, arg []InsertPrepared
 	return q.db.CopyFrom(ctx, []string{"prepared_form_fields"}, []string{"form_id", "position", "key", "section", "label", "paise", "formula", "inputs", "sources"}, &iteratorForInsertPreparedFields{rows: arg})
 }
 
+// iteratorForInsertSalaryRows implements pgx.CopyFromSource.
+type iteratorForInsertSalaryRows struct {
+	rows                 []InsertSalaryRowsParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertSalaryRows) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertSalaryRows) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].FirmID,
+		r.rows[0].ReadID,
+		r.rows[0].Position,
+		r.rows[0].EmployeeCode,
+		r.rows[0].Name,
+		r.rows[0].Uan,
+		r.rows[0].EsicIp,
+		r.rows[0].GrossPaise,
+		r.rows[0].EpfWagesPaise,
+		r.rows[0].DaysPaid,
+		r.rows[0].NcpDays,
+		r.rows[0].EpsMember,
+		r.rows[0].LastWorkingDay,
+		r.rows[0].EsicReason,
+	}, nil
+}
+
+func (r iteratorForInsertSalaryRows) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertSalaryRows(ctx context.Context, arg []InsertSalaryRowsParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"salary_rows"}, []string{"firm_id", "read_id", "position", "employee_code", "name", "uan", "esic_ip", "gross_paise", "epf_wages_paise", "days_paid", "ncp_days", "eps_member", "last_working_day", "esic_reason"}, &iteratorForInsertSalaryRows{rows: arg})
+}
+
 // iteratorForInsertTDSEntries implements pgx.CopyFromSource.
 type iteratorForInsertTDSEntries struct {
 	rows                 []InsertTDSEntriesParams
