@@ -88,7 +88,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
 `internal/recon` (GSTR-1 only), `internal/onboarding` (questions), `internal/documents` (uploads),
-`internal/portal` (portal downloads read on upload),
+`internal/portal` (portal downloads read on upload), `internal/books` (books loader), `internal/forms/{gstr3b,prepare}`,
 `tools/e2eserver`, `tools/tallyrecord`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 
 ```
@@ -106,7 +106,8 @@ internal/onboarding/  Spec 1: onboarding questions (JSON tree in question_sets, 
 internal/documents/   Spec 1: uploaded document files (Store interface; local folder only for now)
 internal/portal/      Spec 2: reads GSTR-2B, filed GSTR-1/3B and Form 26AS/168 when uploaded (Portal data tab)
 internal/tally/       Spec 2: pull and push
-internal/forms/       Spec 2: form preparation
+internal/forms/       Spec 2: form preparation (fields with sources; prepare stores them; Returns tab)
+internal/books/       Spec 2: loads the synced books for a period, for forms and reconciliation
 internal/recon/       Spec 2: reconciliation and liability ledger
 internal/review/      Spec 3
 internal/reports/     Spec 4

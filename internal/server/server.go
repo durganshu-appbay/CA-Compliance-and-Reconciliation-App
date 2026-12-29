@@ -15,6 +15,7 @@ import (
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
@@ -32,6 +33,7 @@ type Services struct {
 	Onboarding *onboarding.Service
 	Documents  *documents.Service
 	Portal     *portal.Service
+	Prepare    *prepare.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -76,6 +78,12 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Get("/books/ledgers", h.ledgerCategories)
 				r.Put("/books/ledgers/{guid}/category", h.setLedgerCategory)
 				r.Get("/portal", h.portalData)
+				r.Get("/prepared-forms", h.listPreparedForms)
+				r.Post("/prepared-forms", h.prepareForm)
+				r.Get("/prepared-forms/{formID}", h.getPreparedForm)
+				r.Post("/prepared-forms/{formID}/fields", h.setPreparedField)
+				r.Post("/prepared-forms/{formID}/review", h.sendPreparedForReview)
+				r.Get("/prepared-forms/{formID}/file", h.preparedFile)
 				r.Post("/reconcile", h.reconcile)
 				r.Get("/findings", h.findings)
 			})

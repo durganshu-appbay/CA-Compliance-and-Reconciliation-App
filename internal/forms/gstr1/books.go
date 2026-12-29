@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
 )
 
@@ -100,4 +101,32 @@ func addRate(rates []int64, r int64) []int64 {
 		return rates
 	}
 	return append(rates, r)
+}
+
+// Sales turns the books' sales vouchers into BookVouchers: a line's kind comes from its ledger's
+// category, and a sales line carries the rate the books loader found for it.
+func Sales(vs []books.Voucher) []BookVoucher {
+	kinds := map[string]string{"sales": "sales", "gst_igst": "igst", "gst_cgst": "cgst", "gst_sgst": "sgst", "gst_cess": "cess"}
+	var out []BookVoucher
+	for _, v := range vs {
+		if v.BaseType != "Sales" {
+			continue
+		}
+		bv := BookVoucher{Number: v.Number, Date: v.Date, PartyGSTIN: v.PartyGSTIN, POS: v.POS}
+		for _, l := range v.Lines {
+			line := BookLine{Kind: "other", Amount: l.Amount}
+			if k, ok := kinds[l.Category]; ok {
+				line.Kind = k
+			}
+			if l.IsParty {
+				line.Kind = "party"
+			}
+			if line.Kind == "sales" {
+				line.RateBP = l.RateBP
+			}
+			bv.Lines = append(bv.Lines, line)
+		}
+		out = append(out, bv)
+	}
+	return out
 }

@@ -286,6 +286,29 @@ export type PortalRead = PortalReadBase &
     | { kind: 'not_read'; summary: { reason: string } }
   )
 
+// Prepared forms (plan 2.3). paise is null for a blank field.
+export type PreparedSummary = {
+  id: number
+  form: 'GSTR1' | 'GSTR3B' | 'PMT06'
+  gstin: string
+  period: string
+  status: 'draft' | 'under_review'
+  blanks: number
+  preparedBy: string
+  preparedAt: string
+}
+export type PreparedField = {
+  key: string
+  section: string
+  label: string
+  paise: number | null
+  formula: string
+  derived: boolean
+  sources: { ref: string; voucherId?: number; paise: number }[]
+  enteredBy?: string
+}
+export type PreparedDetail = PreparedSummary & { notes: string[]; fields: PreparedField[] }
+
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -324,6 +347,14 @@ export const api = {
   setLedgerCategory: (id: number, guid: string, category: string) =>
     request<void>('PUT', `/companies/${id}/books/ledgers/${encodeURIComponent(guid)}/category`, { category }),
   portal: (id: number) => request<PortalRead[]>('GET', `/companies/${id}/portal`),
+  preparedForms: (id: number) => request<PreparedSummary[]>('GET', `/companies/${id}/prepared-forms`),
+  prepareForm: (id: number, form: string, gstin: string, period: string) =>
+    request<PreparedDetail>('POST', `/companies/${id}/prepared-forms`, { form, gstin, period }),
+  preparedForm: (id: number, formId: number) => request<PreparedDetail>('GET', `/companies/${id}/prepared-forms/${formId}`),
+  setPreparedField: (id: number, formId: number, key: string, paise: number) =>
+    request<PreparedDetail>('POST', `/companies/${id}/prepared-forms/${formId}/fields`, { key, paise }),
+  sendForReview: (id: number, formId: number) => request<PreparedDetail>('POST', `/companies/${id}/prepared-forms/${formId}/review`, {}),
+  preparedFileUrl: (id: number, formId: number) => `/api/companies/${id}/prepared-forms/${formId}/file`,
   reconcile: (companyId: number, gstin: string, period: string) =>
     request<RunResult>('POST', `/companies/${companyId}/reconcile`, { gstin, period }),
   // null when no reconciliation has been run yet (the server answers 204). Not undefined:

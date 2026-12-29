@@ -8,6 +8,7 @@ import { FindingsTable } from '@/components/FindingsTable'
 import { FormsList } from '@/components/FormsList'
 import { OnboardingForm } from '@/components/OnboardingForm'
 import { PortalPanel } from '@/components/PortalPanel'
+import { ReturnsPanel } from '@/components/ReturnsPanel'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -30,6 +31,7 @@ const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'documents', label: 'Documents' },
   { id: 'portal', label: 'Portal data' },
   { id: 'books', label: 'Books' },
+  { id: 'returns', label: 'Returns' },
   { id: 'gstr1', label: 'GSTR-1 reconciliation' },
 ]
 
@@ -118,6 +120,7 @@ function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
       {tab === 'documents' && <DocumentsList companyId={company.id} />}
       {tab === 'portal' && <PortalPanel companyId={company.id} />}
       {tab === 'books' && <BooksPanel companyId={company.id} />}
+      {tab === 'returns' && <ReturnsPanel company={company} />}
       {tab === 'gstr1' && <Gstr1Panel company={company} />}
     </div>
   )

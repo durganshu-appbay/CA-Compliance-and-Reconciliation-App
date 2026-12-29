@@ -369,6 +369,36 @@ type PortalRead struct {
 	ReadAt     pgtype.Timestamptz
 }
 
+type PreparedForm struct {
+	ID         int64
+	FirmID     int64
+	CompanyID  int64
+	Form       string
+	Gstin      string
+	Period     string
+	SyncID     int64
+	Gstr2bRead pgtype.Int8
+	Status     string
+	Output     []byte
+	Notes      []byte
+	PreparedBy int64
+	PreparedAt pgtype.Timestamptz
+}
+
+type PreparedFormField struct {
+	FormID    int64
+	Position  int32
+	Key       string
+	Section   string
+	Label     string
+	Paise     pgtype.Int8
+	Formula   string
+	Inputs    []string
+	Sources   []byte
+	EnteredBy pgtype.Int8
+	EnteredAt pgtype.Timestamptz
+}
+
 type QuestionSet struct {
 	Version    int32
 	Definition []byte

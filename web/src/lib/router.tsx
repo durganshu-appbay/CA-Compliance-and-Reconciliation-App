@@ -85,7 +85,7 @@ export function stay() {
   window.dispatchEvent(new Event(PENDING))
 }
 
-export const companyTabs = ['details', 'questions', 'forms', 'calendar', 'documents', 'portal', 'books', 'gstr1'] as const
+export const companyTabs = ['details', 'questions', 'forms', 'calendar', 'documents', 'portal', 'books', 'returns', 'gstr1'] as const
 export type CompanyTab = (typeof companyTabs)[number]
 
 export type Route =
