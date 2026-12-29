@@ -149,12 +149,54 @@ const old = {
   }),
 }
 
+// The test company's April 2026 as the app prepares it from the recorded books and the clean
+// GSTR-2B (internal/recon/testdata/gstr2b-books-202604.json), every blank entered as 0: a filed
+// return that agrees with the books, for the reconciliation's zero-findings test.
+const t0 = [z, z, z, z]
+const books = {
+  ...april,
+  t31: [
+    ['(a) Outward taxable supplies (other than zero rated, nil rated and exempted)', '50,000.00', '1,800.00', '3,275.00', '3,275.00', z],
+    ['(b) Outward taxable supplies (zero rated)', z, z, grey, grey, z],
+    ['(c) Other outward supplies (nil rated, exempted)', z, grey, grey, grey, grey],
+    ['(d) Inward supplies (liable to reverse charge)', z, z, z, z, z],
+    ['(e) Non-GST outward supplies', z, grey, grey, grey, grey],
+  ],
+  t32: [
+    ['Supplies made to Unregistered Persons', '', '', ''],
+    ['Supplies made to Composition Taxable Persons', '', '', ''],
+    ['Supplies made to UIN holders', '', '', ''],
+  ],
+  t4: april.t4.map((r) => {
+    if (r[0].startsWith('!')) {
+      if (r[0].startsWith('!(C)')) return [r[0], '5,400.00', '720.00', '720.00', z]
+      return r
+    }
+    if (r[0].startsWith('(5) All other ITC')) return [r[0], '5,400.00', '720.00', '720.00', z]
+    return [r[0], ...t0]
+  }),
+  t5: april.t5.map((r) => [r[0], z, z]),
+  t61: [
+    ['!Other than reverse charge', '', '', '', '', '', '', '', '', ''],
+    ['Integrated Tax', '1,800.00', '1,800.00', z, z, grey, grey, z, z, z],
+    ['Central Tax', '3,275.00', z, '720.00', grey, grey, grey, '2,555.00', z, z],
+    ['State/UT Tax', '3,275.00', z, grey, '720.00', grey, grey, '2,555.00', z, z],
+    ['Cess', z, grey, grey, grey, z, grey, z, z, z],
+    ['!Reverse charge', '', '', '', '', '', '', '', '', ''],
+    ['Integrated Tax', z, grey, grey, grey, grey, grey, z, grey, grey],
+    ['Central Tax', z, grey, grey, grey, grey, grey, z, grey, grey],
+    ['State/UT Tax', z, grey, grey, grey, grey, grey, z, grey, grey],
+    ['Cess', z, grey, grey, grey, grey, grey, z, grey, grey],
+  ],
+}
+
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch()
 const pg = await browser.newPage()
 for (const [file, html] of [
   ['gstr3b-202604.pdf', page(april)],
   ['gstr3b-202604-old-layout.pdf', page(old)],
+  ['gstr3b-202604-books.pdf', page(books)],
   ['not-gstr3b.pdf', '<!DOCTYPE html><html><body style="font-family:Arial"><h1>Tax Invoice</h1><p>Invoice No. INV-1, Total 1,180.00</p></body></html>'],
 ]) {
   await pg.setContent(html)

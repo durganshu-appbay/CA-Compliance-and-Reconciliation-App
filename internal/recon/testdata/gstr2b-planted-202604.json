@@ -1,0 +1,96 @@
+{
+  "chksum": "INVENTEDTESTFILE0002",
+  "data": {
+    "gstin": "27AAACS1234Q1Z5",
+    "rtnprd": "042026",
+    "version": "1.0",
+    "gendt": "14-05-2026",
+    "itcsumm": {
+      "itcavl": {
+        "nonrevsup": {
+          "igst": 3240,
+          "cgst": 790,
+          "sgst": 810,
+          "cess": 0,
+          "b2b": {
+            "igst": 3240,
+            "cgst": 790,
+            "sgst": 810,
+            "cess": 0
+          }
+        }
+      }
+    },
+    "docdata": {
+      "b2b": [
+        {
+          "ctin": "27AAGFP2222B1ZT",
+          "trdnm": "Paper Supplies Co",
+          "supfildt": "10-05-2026",
+          "supprd": "042026",
+          "inv": [
+            {
+              "inum": "PSC/101",
+              "typ": "R",
+              "dt": "02-04-2026",
+              "val": 9420,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "txval": 8000,
+              "igst": 0,
+              "cgst": 700,
+              "sgst": 720,
+              "cess": 0
+            },
+            {
+              "inum": "PSC/109",
+              "typ": "R",
+              "dt": "02-04-2026",
+              "val": 1180,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "txval": 1000,
+              "igst": 0,
+              "cgst": 90,
+              "sgst": 90,
+              "cess": 0
+            }
+          ]
+        },
+        {
+          "ctin": "07AABCD3333C1ZA",
+          "trdnm": "Delhi Hardware Ltd",
+          "supfildt": "10-05-2026",
+          "supprd": "042026",
+          "inv": [
+            {
+              "inum": "DHL/56A",
+              "typ": "R",
+              "dt": "02-04-2026",
+              "val": 21240,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "txval": 18000,
+              "igst": 3240,
+              "cgst": 0,
+              "sgst": 0,
+              "cess": 0
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

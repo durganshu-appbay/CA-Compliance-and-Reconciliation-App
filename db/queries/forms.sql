@@ -1,7 +1,7 @@
 -- name: VoucherLinesInPeriod :many
 -- Every line of the vouchers that count in the books in a period, with each ledger's category
 -- (a person's choice, else the most specific rule) and the party ledger's GST registration type.
-SELECT v.id AS voucher_id, v.base_type, v.voucher_type, v.voucher_number, v.voucher_date, v.reference,
+SELECT v.id AS voucher_id, v.base_type, v.voucher_type, v.voucher_number, v.voucher_date, v.reference, v.reference_date,
        v.party_name, v.party_gstin, v.place_of_supply,
        coalesce((SELECT p.gst_reg_type FROM tally_ledgers p
                  WHERE p.company_id = v.company_id AND p.name = v.party_name AND p.deleted_at IS NULL LIMIT 1), '')::text AS party_reg_type,

@@ -86,6 +86,7 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Get("/prepared-forms/{formID}/file", h.preparedFile)
 				r.Post("/reconcile", h.reconcile)
 				r.Get("/findings", h.findings)
+				r.Get("/recon-runs", h.reconRuns)
 			})
 		})
 	})

@@ -29,11 +29,14 @@ func (h handlers) reconcile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body struct{ GSTIN, Period string }
+	var body struct{ Pair, GSTIN, Period string }
 	if !readJSON(w, r, &body) {
 		return
 	}
-	res, err := h.Recon.Run(r.Context(), auth.UserFrom(r.Context()), id, body.GSTIN, body.Period)
+	if body.Pair == "" {
+		body.Pair = "gstr1"
+	}
+	res, err := h.Recon.Run(r.Context(), auth.UserFrom(r.Context()), id, body.Pair, body.GSTIN, body.Period)
 	if err != nil {
 		reconError(w, r, err)
 		return
@@ -46,7 +49,8 @@ func (h handlers) findings(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	run, err := h.Recon.Latest(r.Context(), auth.UserFrom(r.Context()), id)
+	q := r.URL.Query()
+	run, err := h.Recon.Latest(r.Context(), auth.UserFrom(r.Context()), id, q.Get("pair"), q.Get("gstin"), q.Get("period"))
 	if errors.Is(err, recon.ErrNoRun) {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -64,9 +68,10 @@ func reconError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, companies.ErrNotFound):
 		http.NotFound(w, r)
-	case errors.Is(err, recon.ErrGSTINNotCompanys), errors.Is(err, recon.ErrBadPeriod):
+	case errors.Is(err, recon.ErrGSTINNotCompanys), errors.Is(err, recon.ErrBadPeriod), errors.Is(err, recon.ErrBadPair):
 		http.Error(w, msg, http.StatusBadRequest)
-	case errors.Is(err, recon.ErrNoFiledReturn), errors.Is(err, recon.ErrNoBooks):
+	case errors.Is(err, recon.ErrNoFiledReturn), errors.Is(err, recon.ErrNoBooks), errors.Is(err, recon.ErrNoGSTR2B),
+		errors.Is(err, recon.ErrNoFiledGSTR3B), errors.Is(err, recon.ErrNoPrepared):
 		http.Error(w, msg, http.StatusConflict)
 	default:
 		serverError(w, r, "reconcile", err)
@@ -124,4 +129,18 @@ func (h handlers) portalData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, reads)
+}
+
+// reconRuns lists the latest run of each pair, GSTIN and month.
+func (h handlers) reconRuns(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	runs, err := h.Recon.Recent(r.Context(), auth.UserFrom(r.Context()), id)
+	if err != nil {
+		reconError(w, r, err)
+		return
+	}
+	writeJSON(w, runs)
 }
