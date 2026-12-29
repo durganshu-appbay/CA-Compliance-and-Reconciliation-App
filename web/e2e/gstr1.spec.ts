@@ -12,7 +12,7 @@ const filedMay = path.join(repo, 'internal/recon/testdata/recorded-filed-202605.
 async function reconcileMonth(page: Page, month: string, filedFile: string) {
   await uploadDocument(page, 'GST_FILED', 'GST portal downloads: filed GSTR-1 and GSTR-3B', filedFile, { month })
   await expect(page.getByTestId('doc-GST_FILED').getByTestId('document-file').last()).toContainText(path.basename(filedFile))
-  await page.getByRole('tab', { name: 'GSTR-1 reconciliation' }).click()
+  await page.getByRole('tab', { name: 'Reconciliation' }).click()
   await page.getByLabel('Month').fill(month)
   await page.getByRole('button', { name: 'Run reconciliation' }).click()
 }
@@ -22,8 +22,9 @@ test('GSTR-1: clean month agrees, planted differences are found', async ({ page 
   await page.getByRole('link', { name: 'Shree Test Traders Pvt Ltd' }).click()
   await syncBooks(page) // GSTR-1 reads the books synced from the fake Tally
   await markGSTRegistered(page) // so the GST portal downloads can be uploaded
-  await page.getByRole('tab', { name: 'GSTR-1 reconciliation' }).click()
-  await expect(page.getByText('No reconciliation has been run for this company yet.')).toBeVisible()
+  await page.getByRole('tab', { name: 'Reconciliation' }).click()
+  await page.getByLabel('Month').fill('2026-03')
+  await expect(page.getByText('This reconciliation has not been run for March 2026 yet.')).toBeVisible()
 
   // April 2026: the books and the filed return match exactly.
   await reconcileMonth(page, '2026-04', filedApril)

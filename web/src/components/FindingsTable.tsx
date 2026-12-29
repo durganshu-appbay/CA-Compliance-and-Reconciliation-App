@@ -12,6 +12,28 @@ const kindLabels: Record<string, string> = {
   unreg_not_filed: 'Unregistered sales not in filed return',
   unreg_not_in_books: 'Unregistered sales not in books',
   total_differs: 'Month total differs',
+  itc_differs: 'Purchase differs from GSTR-2B',
+  itc_not_in_2b: 'Purchase not in GSTR-2B',
+  itc_not_in_books: 'GSTR-2B document not in books',
+  itc_probable_match: 'Probable match, number differs',
+  itc_rejected: 'Rejected in IMS',
+  itc_not_available: 'ITC not available in GSTR-2B',
+  itc_total_differs: 'Month ITC differs',
+  itc_unregistered: 'ITC from a party without GSTIN',
+  return_differs: 'Return cell differs',
+  return_not_filed: 'Not in the filed return',
+  prepared_differs: 'Differs from the books now',
+}
+
+const stateLabels: Record<string, string> = { new: 'New', open: 'Still open', reopened: 'Reopened' }
+
+// otherSide names the side the books are compared with.
+const otherSide: Record<string, string> = {
+  gstr1: 'Filed',
+  gstr2b: 'GSTR-2B',
+  gstr3b: 'Filed',
+  prepared_gstr1: 'Prepared',
+  prepared_gstr3b: 'Prepared',
 }
 
 const fieldLabels: Record<string, string> = {
@@ -22,6 +44,11 @@ const fieldLabels: Record<string, string> = {
   cess: 'Cess',
   value: 'Invoice value',
   date: 'Date',
+  tax: 'Tax',
+  number: 'Number',
+  payable: 'Tax payable',
+  inter: 'Inter-State',
+  intra: 'Intra-State',
 }
 
 // percent shows basis points as a percentage by splitting digits: "1800" -> "18", "250" -> "2.5".
@@ -37,7 +64,7 @@ function describeKey(f: Finding): string {
   const [a, b] = f.key.split('|')
   if (f.kind.startsWith('b2b')) return `${b}, customer ${a}`
   if (f.kind.startsWith('unreg')) return `Place of supply ${a}, rate ${percent(b)}%`
-  return f.key
+  return f.message
 }
 
 const money = (p: number | null) => (p === null ? '—' : formatRupees(p))
@@ -50,12 +77,21 @@ function Amount({ children }: { children: ReactNode }) {
 // Only the core features: no sorting or filtering yet.
 const features = tableFeatures({})
 const col = createColumnHelper<typeof features, Finding>()
-const columns = col.columns([
-  col.accessor('kind', { header: 'Finding', cell: (c) => kindLabels[c.getValue()] ?? c.getValue() }),
-  col.display({ id: 'what', header: 'Invoice or group', cell: (c) => describeKey(c.row.original) }),
+function columnsFor(pair: string) {
+  return col.columns([
+  col.accessor('kind', {
+    header: 'Finding',
+    cell: (c) => (
+      <div className="grid gap-0.5">
+        <span>{kindLabels[c.getValue()] ?? c.getValue()}</span>
+        <span className="text-xs text-muted-foreground">{stateLabels[c.row.original.state]}</span>
+      </div>
+    ),
+  }),
+  col.display({ id: 'what', header: 'What', cell: (c) => <span className="whitespace-normal">{describeKey(c.row.original)}</span> }),
   col.accessor('field', { header: 'Field', cell: (c) => fieldLabels[c.getValue()] ?? c.getValue() }),
   col.accessor('booksPaise', { header: () => <Amount>Books</Amount>, cell: (c) => <Amount>{money(c.getValue())}</Amount> }),
-  col.accessor('filedPaise', { header: () => <Amount>Filed</Amount>, cell: (c) => <Amount>{money(c.getValue())}</Amount> }),
+  col.accessor('filedPaise', { header: () => <Amount>{otherSide[pair] ?? 'Filed'}</Amount>, cell: (c) => <Amount>{money(c.getValue())}</Amount> }),
   col.display({
     id: 'difference',
     header: () => <Amount>Differs by</Amount>,
@@ -71,16 +107,18 @@ const columns = col.columns([
     cell: (c) => (
       <div className="grid gap-1 text-xs text-muted-foreground">
         {c.row.original.booksSource && <span>Books: {c.row.original.booksSource}</span>}
-        {c.row.original.filedSource && <span>Filed: {c.row.original.filedSource}</span>}
+        {c.row.original.filedSource && <span>{otherSide[pair] ?? 'Filed'}: {c.row.original.filedSource}</span>}
+        {c.row.original.affects.length > 0 && <span>Affects: {c.row.original.affects.join('; ')}</span>}
       </div>
     ),
   }),
-])
+  ])
+}
 
 export function FindingsTable({ run }: { run: RunWithFindings }) {
   const differences = run.findings.filter((f) => f.kind !== 'note')
   const notes = run.findings.filter((f) => f.kind === 'note')
-  const table = useTable({ features, columns, data: differences })
+  const table = useTable({ features, columns: columnsFor(run.pair), data: differences })
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -88,10 +126,21 @@ export function FindingsTable({ run }: { run: RunWithFindings }) {
         GSTIN {run.gstin}, {run.period}. Run by {run.ranBy} on {new Date(run.ranAt).toLocaleString('en-IN')}.{' '}
         <span className="font-medium text-foreground" data-testid="difference-count">
           {differences.length === 0
-            ? 'The books and the filed return agree.'
+            ? run.pair === 'gstr1' ? 'The books and the filed return agree.' : 'No differences.'
             : `${differences.length} difference${differences.length === 1 ? '' : 's'}.`}
         </span>
       </p>
+
+      {run.closed.length > 0 && (
+        <div className="rounded-lg border bg-card px-4 py-3 text-[13px]" data-testid="closed-findings">
+          <p className="font-medium">Closed since the last run: {run.closed.length}</p>
+          <ul className="mt-1 list-disc pl-5">
+            {run.closed.map((c, i) => (
+              <li key={i}>{c.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {notes.length > 0 && (
         <div className="rounded-lg border border-backlog-line bg-backlog-soft px-4 py-3 text-[13px]">

@@ -3,7 +3,7 @@
 ## Current step
 
 Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
-green. 4a to 4c are merged; 4d (GST reconciliation) is next. Step 3 (Spec 1) testing goes on.
+green. 4a to 4d are merged; 4e (liability ledger) is next. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
@@ -17,6 +17,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-29 4b portal uploads (PR #17): GSTR-2B, filed GSTR-1/3B, Form 26AS/168 read; Portal data tab
 - 2026-12-29 4c GST forms (PR #18): GSTR-1 (portal JSON), GSTR-3B, PMT-06 from books and GSTR-2B;
   every field keeps its sources; blanks entered by hand; Returns tab; shared books loader
+- 2026-12-29 4d GST reconciliation (PR #19): purchases vs GSTR-2B (exact and pg_trgm probable match),
+  prepared vs filed GSTR-3B, prepared forms vs books now; findings new/open/reopened/closed, affects
 
 ## In progress
 
@@ -25,7 +27,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 4d GST reconciliation, then 4e to 4k
+1. **Exact next step:** 4e liability ledger, then 4f to 4k
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
@@ -54,6 +56,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   left out; [ASSUMPTION] GSTR-3B PDF by the notified form; files read on upload or refused
 - 4c [ASSUMPTION]: GSTR-1 and GSTR-3B mappings in internal/forms (B2CL limit is data); 4(A) and
   4(D)(2) from the GSTR-2B summary; what the books cannot give is blank, entered by hand
+- 4d [ASSUMPTION]: purchase number = Tally reference; probable match = same supplier and amounts,
+  numbers 50% alike; form_dependencies (data) says which forms a finding affects
 
 ## Open questions
 

@@ -259,6 +259,8 @@ type Finding struct {
 	BooksSource string
 	FiledSource string
 	Message     string
+	State       string
+	Affects     []string
 }
 
 type Firm struct {
@@ -273,6 +275,12 @@ type Form struct {
 	Authority string
 	NumberNew string
 	NumberOld string
+}
+
+type FormDependency struct {
+	Form      string
+	DependsOn string
+	Reason    string
 }
 
 type GstState struct {
@@ -412,10 +420,14 @@ type ReconRun struct {
 	Gstin         string
 	Period        string
 	PullID        pgtype.Int8
-	FiledReturnID int64
+	FiledReturnID pgtype.Int8
 	RanBy         int64
 	RanAt         pgtype.Timestamptz
 	SyncID        pgtype.Int8
+	Pair          string
+	PortalRead    pgtype.Int8
+	PreparedForm  pgtype.Int8
+	Closed        []byte
 }
 
 type Session struct {

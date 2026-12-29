@@ -28,6 +28,7 @@ type env struct {
 	recon *recon.Service
 	tally *tally.Service
 	docs  *documents.Service
+	fake  *tallytest.Fake
 }
 
 func setup(t *testing.T) env {
@@ -51,7 +52,7 @@ func setup(t *testing.T) env {
 	}
 	docs := documents.NewService(pool, store)
 	docs.ReadWith(portal.NewService(pool))
-	return env{pool: pool, user: u, co: c, recon: recon.NewService(pool), tally: tally.NewService(pool, tally.NewClient(fake.URL)), docs: docs}
+	return env{pool: pool, user: u, co: c, recon: recon.NewService(pool), tally: tally.NewService(pool, tally.NewClient(fake.URL)), docs: docs, fake: fake}
 }
 
 // syncBooks links the recorded Tally test company and syncs 2026-27 (April and May hold vouchers).
@@ -98,10 +99,10 @@ func TestRunCleanAndPlantedMonths(t *testing.T) {
 	e.upload(t, "testdata/recorded-filed-202604.json", "2026-04")
 	e.upload(t, "testdata/recorded-filed-202605.json", "2026-05")
 
-	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); err != nil {
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, "gstr1", gstin, "2026-04"); err != nil {
 		t.Fatal(err)
 	}
-	april, err := e.recon.Latest(ctx, e.user, e.co.ID)
+	april, err := e.recon.Latest(ctx, e.user, e.co.ID, "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +110,10 @@ func TestRunCleanAndPlantedMonths(t *testing.T) {
 		t.Errorf("April: %d differences and %d notes, want 0 and 1 (hsn not compared)", diffs, notes)
 	}
 
-	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-05"); err != nil {
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, "gstr1", gstin, "2026-05"); err != nil {
 		t.Fatal(err)
 	}
-	mayRun, err := e.recon.Latest(ctx, e.user, e.co.ID)
+	mayRun, err := e.recon.Latest(ctx, e.user, e.co.ID, "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,18 +141,19 @@ func TestRunCleanAndPlantedMonths(t *testing.T) {
 func TestRunNeedsSyncedBooksAndAFiledReturn(t *testing.T) {
 	ctx := context.Background()
 	e := setup(t)
-	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoFiledReturn) {
-		t.Errorf("no filed return: err = %v", err)
-	}
 	filed := e.upload(t, "testdata/recorded-filed-202604.json", "2026-04")
-	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoBooks) {
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, "gstr1", gstin, "2026-04"); !errors.Is(err, recon.ErrNoBooks) {
 		t.Errorf("no synced books: err = %v", err)
+	}
+	e.syncBooks(t)
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, "gstr1", gstin, "2026-04"); err != nil {
+		t.Errorf("books and filed return: err = %v", err)
 	}
 	// A removed file is not used.
 	if err := e.docs.Remove(ctx, e.user, e.co.ID, filed.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.recon.Run(ctx, e.user, e.co.ID, gstin, "2026-04"); !errors.Is(err, recon.ErrNoFiledReturn) {
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, "gstr1", gstin, "2026-04"); !errors.Is(err, recon.ErrNoFiledReturn) {
 		t.Errorf("filed return removed: err = %v", err)
 	}
 }
@@ -161,10 +163,10 @@ func TestOtherFirmCannotSeeOrRun(t *testing.T) {
 	e := setup(t)
 	stranger := e.user
 	stranger.FirmID++
-	if _, err := e.recon.Latest(ctx, stranger, e.co.ID); !errors.Is(err, companies.ErrNotFound) {
+	if _, err := e.recon.Latest(ctx, stranger, e.co.ID, "", "", ""); !errors.Is(err, companies.ErrNotFound) {
 		t.Errorf("Latest err = %v, want ErrNotFound", err)
 	}
-	if _, err := e.recon.Run(ctx, stranger, e.co.ID, gstin, "2026-04"); !errors.Is(err, companies.ErrNotFound) {
+	if _, err := e.recon.Run(ctx, stranger, e.co.ID, "gstr1", gstin, "2026-04"); !errors.Is(err, companies.ErrNotFound) {
 		t.Errorf("Run err = %v, want ErrNotFound", err)
 	}
 }

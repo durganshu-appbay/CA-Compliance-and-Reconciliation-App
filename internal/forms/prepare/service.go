@@ -96,48 +96,9 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, for
 	if !ok {
 		return Detail{}, fmt.Errorf("%w: %s is not one of this company's GSTINs", ErrBadRequest, gstin)
 	}
-	start, end, _ := books.MonthRange(period)
-	syncID, err := q.LatestSyncOfYear(ctx, dbgen.LatestSyncOfYearParams{CompanyID: companyID, Fy: tally.FYOf(start).String()})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Detail{}, ErrNoBooks
-	}
+	f, syncID, twoBRead, err := Build(ctx, q, companyID, form, gstin, period)
 	if err != nil {
 		return Detail{}, err
-	}
-	vs, err := books.Load(ctx, q, companyID, start, end)
-	if err != nil {
-		return Detail{}, err
-	}
-
-	var f forms.Form
-	var twoBRead pgtype.Int8
-	switch form {
-	case "GSTR1":
-		limits, err := q.ThresholdValues(ctx, "gstr1_b2cl_min")
-		if err != nil {
-			return Detail{}, err
-		}
-		f = gstr1.Prepare(gstin, period, vs, func(d time.Time) (money.Paise, bool) {
-			for _, l := range limits {
-				if (!l.EffectiveFrom.Valid || !d.Before(l.EffectiveFrom.Time)) && (!l.EffectiveTo.Valid || !d.After(l.EffectiveTo.Time)) {
-					return money.Paise(l.Value.Int64), true
-				}
-			}
-			return 0, false
-		})
-	default:
-		twoB, readID, err := loadTwoB(ctx, q, companyID, gstin, period)
-		if err != nil {
-			return Detail{}, err
-		}
-		if readID != 0 {
-			twoBRead = pgtype.Int8{Int64: readID, Valid: true}
-		}
-		if form == "GSTR3B" {
-			f = gstr3b.Prepare(gstin, vs, twoB)
-		} else {
-			f = gstr3b.PreparePMT06(gstin, vs, twoB)
-		}
 	}
 
 	output, err := json.Marshal(orEmpty(f.Output))
@@ -178,6 +139,57 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, for
 		return Detail{}, fmt.Errorf("prepare %s: %w", form, err)
 	}
 	return s.Get(ctx, u, companyID, id)
+}
+
+// Build works a form out from the books of the month's latest sync and the month's current
+// GSTR-2B, without storing it. It returns the form, the sync and the GSTR-2B read it used.
+// Reconciliation uses it to recalculate a prepared form (the backward check).
+func Build(ctx context.Context, q *dbgen.Queries, companyID int64, form, gstin, period string) (forms.Form, int64, pgtype.Int8, error) {
+	start, end, _ := books.MonthRange(period)
+	syncID, err := q.LatestSyncOfYear(ctx, dbgen.LatestSyncOfYearParams{CompanyID: companyID, Fy: tally.FYOf(start).String()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return forms.Form{}, 0, pgtype.Int8{}, ErrNoBooks
+	}
+	if err != nil {
+		return forms.Form{}, 0, pgtype.Int8{}, err
+	}
+	vs, err := books.Load(ctx, q, companyID, start, end)
+	if err != nil {
+		return forms.Form{}, 0, pgtype.Int8{}, err
+	}
+
+	var f forms.Form
+	var twoBRead pgtype.Int8
+	switch form {
+	case "GSTR1":
+		limits, err := q.ThresholdValues(ctx, "gstr1_b2cl_min")
+		if err != nil {
+			return forms.Form{}, 0, pgtype.Int8{}, err
+		}
+		f = gstr1.Prepare(gstin, period, vs, func(d time.Time) (money.Paise, bool) {
+			for _, l := range limits {
+				if (!l.EffectiveFrom.Valid || !d.Before(l.EffectiveFrom.Time)) && (!l.EffectiveTo.Valid || !d.After(l.EffectiveTo.Time)) {
+					return money.Paise(l.Value.Int64), true
+				}
+			}
+			return 0, false
+		})
+	default:
+		twoB, readID, err := loadTwoB(ctx, q, companyID, gstin, period)
+		if err != nil {
+			return forms.Form{}, 0, pgtype.Int8{}, err
+		}
+		if readID != 0 {
+			twoBRead = pgtype.Int8{Int64: readID, Valid: true}
+		}
+		if form == "GSTR3B" {
+			f = gstr3b.Prepare(gstin, vs, twoB)
+		} else {
+			f = gstr3b.PreparePMT06(gstin, vs, twoB)
+		}
+	}
+
+	return f, syncID, twoBRead, nil
 }
 
 // loadTwoB reads the ITC summary group totals of the month's current GSTR-2B (nil when none).

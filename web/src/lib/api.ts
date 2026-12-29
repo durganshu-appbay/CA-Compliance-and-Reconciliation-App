@@ -229,10 +229,16 @@ export type Finding = {
   booksSource: string
   filedSource: string
   message: string
+  state: 'new' | 'open' | 'reopened' | 'note'
+  affects: string[]
 }
+
+export type ReconPair = 'gstr1' | 'gstr2b' | 'gstr3b' | 'prepared_gstr1' | 'prepared_gstr3b'
 
 export type RunWithFindings = {
   id: number
+  pair: ReconPair
+  closed: { kind: string; field: string; key: string; message: string }[]
   gstin: string
   period: string
   ranAt: string
@@ -240,7 +246,8 @@ export type RunWithFindings = {
   findings: Finding[]
 }
 
-export type RunResult = { runId: number; differences: number; notes: number }
+export type RunResult = { runId: number; differences: number; notes: number; new: number; open: number; reopened: number; closed: number }
+export type RunSummary = { id: number; pair: ReconPair; gstin: string; period: string; ranAt: string; ranBy: string; differences: number }
 
 // body is sent as JSON; rawBody (already JSON text, such as an uploaded file) is sent as is.
 async function request<T>(method: string, path: string, body?: unknown, rawBody?: string): Promise<T> {
@@ -355,10 +362,14 @@ export const api = {
     request<PreparedDetail>('POST', `/companies/${id}/prepared-forms/${formId}/fields`, { key, paise }),
   sendForReview: (id: number, formId: number) => request<PreparedDetail>('POST', `/companies/${id}/prepared-forms/${formId}/review`, {}),
   preparedFileUrl: (id: number, formId: number) => `/api/companies/${id}/prepared-forms/${formId}/file`,
-  reconcile: (companyId: number, gstin: string, period: string) =>
-    request<RunResult>('POST', `/companies/${companyId}/reconcile`, { gstin, period }),
+  reconcile: (companyId: number, pair: ReconPair, gstin: string, period: string) =>
+    request<RunResult>('POST', `/companies/${companyId}/reconcile`, { pair, gstin, period }),
+  reconRuns: (companyId: number) => request<RunSummary[]>('GET', `/companies/${companyId}/recon-runs`),
   // null when no reconciliation has been run yet (the server answers 204). Not undefined:
   // TanStack Query treats undefined data as an error.
-  findings: async (companyId: number) =>
-    (await request<RunWithFindings | undefined>('GET', `/companies/${companyId}/findings`)) ?? null,
+  findings: async (companyId: number, pair: ReconPair, gstin: string, period: string) =>
+    (await request<RunWithFindings | undefined>(
+      'GET',
+      `/companies/${companyId}/findings?pair=${pair}&gstin=${encodeURIComponent(gstin)}&period=${period}`,
+    )) ?? null,
 }

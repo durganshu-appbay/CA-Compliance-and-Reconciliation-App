@@ -20,7 +20,8 @@ type Voucher struct {
 	Type         string // the voucher type's own name
 	Number       string
 	Date         time.Time
-	Reference    string
+	Reference    string     // the supplier's invoice number on a purchase
+	RefDate      *time.Time // its date, when Tally has one
 	Party        string
 	PartyGSTIN   string
 	PartyRegType string // the party ledger's GST registration type: Regular, Composition, Unregistered/Consumer, ...
@@ -84,7 +85,7 @@ func Load(ctx context.Context, q *dbgen.Queries, companyID int64, from, to time.
 	for _, r := range rows {
 		if r.VoucherID != lastID {
 			out = append(out, Voucher{ID: r.VoucherID, BaseType: r.BaseType, Type: r.VoucherType, Number: r.VoucherNumber,
-				Date: r.VoucherDate.Time, Reference: r.Reference, Party: r.PartyName, PartyGSTIN: r.PartyGstin,
+				Date: r.VoucherDate.Time, Reference: r.Reference, RefDate: dateOrNil(r.ReferenceDate), Party: r.PartyName, PartyGSTIN: r.PartyGstin,
 				PartyRegType: r.PartyRegType, POS: r.PlaceOfSupply})
 			lastID = r.VoucherID
 		}
@@ -152,6 +153,13 @@ func (v Voucher) PartyAmount() money.Paise {
 }
 
 func pgDate(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} }
+
+func dateOrNil(d pgtype.Date) *time.Time {
+	if !d.Valid {
+		return nil
+	}
+	return &d.Time
+}
 
 // MonthRange returns the first and last day of a "YYYY-MM" month.
 func MonthRange(period string) (time.Time, time.Time, error) {

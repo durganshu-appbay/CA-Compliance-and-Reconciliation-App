@@ -65,8 +65,8 @@ func (q *Queries) CompanyHasGSTIN(ctx context.Context, arg CompanyHasGSTINParams
 
 const createFinding = `-- name: CreateFinding :exec
 INSERT INTO findings (firm_id, run_id, kind, field, match_key, books_paise, filed_paise,
-                      books_source, filed_source, message)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                      books_source, filed_source, message, state, affects)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type CreateFindingParams struct {
@@ -80,6 +80,8 @@ type CreateFindingParams struct {
 	BooksSource string
 	FiledSource string
 	Message     string
+	State       string
+	Affects     []string
 }
 
 func (q *Queries) CreateFinding(ctx context.Context, arg CreateFindingParams) error {
@@ -94,13 +96,16 @@ func (q *Queries) CreateFinding(ctx context.Context, arg CreateFindingParams) er
 		arg.BooksSource,
 		arg.FiledSource,
 		arg.Message,
+		arg.State,
+		arg.Affects,
 	)
 	return err
 }
 
 const createReconRun = `-- name: CreateReconRun :one
-INSERT INTO recon_runs (firm_id, company_id, gstin, period, sync_id, filed_return_id, ran_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO recon_runs (firm_id, company_id, gstin, period, sync_id, filed_return_id, ran_by, pair, portal_read,
+    prepared_form, closed)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id, ran_at
 `
 
@@ -110,8 +115,12 @@ type CreateReconRunParams struct {
 	Gstin         string
 	Period        string
 	SyncID        pgtype.Int8
-	FiledReturnID int64
+	FiledReturnID pgtype.Int8
 	RanBy         int64
+	Pair          string
+	PortalRead    pgtype.Int8
+	PreparedForm  pgtype.Int8
+	Closed        []byte
 }
 
 type CreateReconRunRow struct {
@@ -128,10 +137,197 @@ func (q *Queries) CreateReconRun(ctx context.Context, arg CreateReconRunParams) 
 		arg.SyncID,
 		arg.FiledReturnID,
 		arg.RanBy,
+		arg.Pair,
+		arg.PortalRead,
+		arg.PreparedForm,
+		arg.Closed,
 	)
 	var i CreateReconRunRow
 	err := row.Scan(&i.ID, &i.RanAt)
 	return i, err
+}
+
+const currentPortalRead = `-- name: CurrentPortalRead :one
+SELECT r.id FROM portal_reads r
+JOIN company_documents d ON d.id = r.document_id
+WHERE r.company_id = $1 AND r.kind = $2 AND r.gstin = $3 AND r.period = $4 AND d.removed_at IS NULL
+ORDER BY r.read_at DESC, r.id DESC
+LIMIT 1
+`
+
+type CurrentPortalReadParams struct {
+	CompanyID int64
+	Kind      string
+	Gstin     string
+	Period    string
+}
+
+// The newest read of a kind from a current file, for a GSTIN and month.
+func (q *Queries) CurrentPortalRead(ctx context.Context, arg CurrentPortalReadParams) (int64, error) {
+	row := q.db.QueryRow(ctx, currentPortalRead,
+		arg.CompanyID,
+		arg.Kind,
+		arg.Gstin,
+		arg.Period,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const currentPreparedForm = `-- name: CurrentPreparedForm :one
+SELECT id FROM prepared_forms
+WHERE company_id = $1 AND form = $2 AND gstin = $3 AND period = $4
+ORDER BY prepared_at DESC, id DESC
+LIMIT 1
+`
+
+type CurrentPreparedFormParams struct {
+	CompanyID int64
+	Form      string
+	Gstin     string
+	Period    string
+}
+
+func (q *Queries) CurrentPreparedForm(ctx context.Context, arg CurrentPreparedFormParams) (int64, error) {
+	row := q.db.QueryRow(ctx, currentPreparedForm,
+		arg.CompanyID,
+		arg.Form,
+		arg.Gstin,
+		arg.Period,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const formDependents = `-- name: FormDependents :many
+SELECT form, reason FROM form_dependencies WHERE depends_on = $1 ORDER BY form
+`
+
+type FormDependentsRow struct {
+	Form   string
+	Reason string
+}
+
+func (q *Queries) FormDependents(ctx context.Context, dependsOn string) ([]FormDependentsRow, error) {
+	rows, err := q.db.Query(ctx, formDependents, dependsOn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FormDependentsRow
+	for rows.Next() {
+		var i FormDependentsRow
+		if err := rows.Scan(&i.Form, &i.Reason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const gSTR2BDocuments = `-- name: GSTR2BDocuments :many
+SELECT part, section, supplier_gstin, supplier_name, doc_type, number, doc_date, original_number, itc_available, itc_reason,
+       taxable_paise, igst_paise, cgst_paise, sgst_paise, cess_paise
+FROM gstr2b_documents WHERE read_id = $1 ORDER BY id
+`
+
+type GSTR2BDocumentsRow struct {
+	Part           string
+	Section        string
+	SupplierGstin  string
+	SupplierName   string
+	DocType        string
+	Number         string
+	DocDate        pgtype.Date
+	OriginalNumber string
+	ItcAvailable   string
+	ItcReason      string
+	TaxablePaise   pgtype.Int8
+	IgstPaise      int64
+	CgstPaise      int64
+	SgstPaise      int64
+	CessPaise      int64
+}
+
+func (q *Queries) GSTR2BDocuments(ctx context.Context, readID int64) ([]GSTR2BDocumentsRow, error) {
+	rows, err := q.db.Query(ctx, gSTR2BDocuments, readID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GSTR2BDocumentsRow
+	for rows.Next() {
+		var i GSTR2BDocumentsRow
+		if err := rows.Scan(
+			&i.Part,
+			&i.Section,
+			&i.SupplierGstin,
+			&i.SupplierName,
+			&i.DocType,
+			&i.Number,
+			&i.DocDate,
+			&i.OriginalNumber,
+			&i.ItcAvailable,
+			&i.ItcReason,
+			&i.TaxablePaise,
+			&i.IgstPaise,
+			&i.CgstPaise,
+			&i.SgstPaise,
+			&i.CessPaise,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const gSTR3BFiledValues = `-- name: GSTR3BFiledValues :many
+SELECT tbl, row_key, col, place, label, paise FROM gstr3b_values WHERE read_id = $1
+`
+
+type GSTR3BFiledValuesRow struct {
+	Tbl    string
+	RowKey string
+	Col    string
+	Place  string
+	Label  string
+	Paise  pgtype.Int8
+}
+
+func (q *Queries) GSTR3BFiledValues(ctx context.Context, readID int64) ([]GSTR3BFiledValuesRow, error) {
+	rows, err := q.db.Query(ctx, gSTR3BFiledValues, readID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GSTR3BFiledValuesRow
+	for rows.Next() {
+		var i GSTR3BFiledValuesRow
+		if err := rows.Scan(
+			&i.Tbl,
+			&i.RowKey,
+			&i.Col,
+			&i.Place,
+			&i.Label,
+			&i.Paise,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const latestFiledReturn = `-- name: LatestFiledReturn :one
@@ -163,7 +359,7 @@ func (q *Queries) LatestFiledReturn(ctx context.Context, arg LatestFiledReturnPa
 }
 
 const latestRun = `-- name: LatestRun :one
-SELECT r.id, r.gstin, r.period, r.ran_at, u.name AS ran_by_name
+SELECT r.id, r.pair, r.gstin, r.period, r.ran_at, r.closed, u.name AS ran_by_name
 FROM recon_runs r
 JOIN companies c ON c.id = r.company_id
 JOIN users u ON u.id = r.ran_by
@@ -179,9 +375,11 @@ type LatestRunParams struct {
 
 type LatestRunRow struct {
 	ID        int64
+	Pair      string
 	Gstin     string
 	Period    string
 	RanAt     pgtype.Timestamptz
+	Closed    []byte
 	RanByName string
 }
 
@@ -190,9 +388,60 @@ func (q *Queries) LatestRun(ctx context.Context, arg LatestRunParams) (LatestRun
 	var i LatestRunRow
 	err := row.Scan(
 		&i.ID,
+		&i.Pair,
 		&i.Gstin,
 		&i.Period,
 		&i.RanAt,
+		&i.Closed,
+		&i.RanByName,
+	)
+	return i, err
+}
+
+const latestRunOfPair = `-- name: LatestRunOfPair :one
+SELECT r.id, r.pair, r.gstin, r.period, r.ran_at, r.closed, u.name AS ran_by_name
+FROM recon_runs r
+JOIN companies c ON c.id = r.company_id
+JOIN users u ON u.id = r.ran_by
+WHERE r.company_id = $1 AND c.firm_id = $2 AND r.pair = $3 AND r.gstin = $4 AND r.period = $5
+ORDER BY r.ran_at DESC, r.id DESC
+LIMIT 1
+`
+
+type LatestRunOfPairParams struct {
+	CompanyID int64
+	FirmID    int64
+	Pair      string
+	Gstin     string
+	Period    string
+}
+
+type LatestRunOfPairRow struct {
+	ID        int64
+	Pair      string
+	Gstin     string
+	Period    string
+	RanAt     pgtype.Timestamptz
+	Closed    []byte
+	RanByName string
+}
+
+func (q *Queries) LatestRunOfPair(ctx context.Context, arg LatestRunOfPairParams) (LatestRunOfPairRow, error) {
+	row := q.db.QueryRow(ctx, latestRunOfPair,
+		arg.CompanyID,
+		arg.FirmID,
+		arg.Pair,
+		arg.Gstin,
+		arg.Period,
+	)
+	var i LatestRunOfPairRow
+	err := row.Scan(
+		&i.ID,
+		&i.Pair,
+		&i.Gstin,
+		&i.Period,
+		&i.RanAt,
+		&i.Closed,
 		&i.RanByName,
 	)
 	return i, err
@@ -219,8 +468,116 @@ func (q *Queries) LatestSyncOfYear(ctx context.Context, arg LatestSyncOfYearPara
 	return id, err
 }
 
+const pairFindingKeys = `-- name: PairFindingKeys :many
+SELECT f.run_id, f.kind, f.field, f.match_key, f.message
+FROM findings f JOIN recon_runs r ON r.id = f.run_id
+WHERE r.company_id = $1 AND r.pair = $2 AND r.gstin = $3 AND r.period = $4 AND f.kind <> 'note'
+ORDER BY r.ran_at DESC, r.id DESC
+`
+
+type PairFindingKeysParams struct {
+	CompanyID int64
+	Pair      string
+	Gstin     string
+	Period    string
+}
+
+type PairFindingKeysRow struct {
+	RunID    int64
+	Kind     string
+	Field    string
+	MatchKey string
+	Message  string
+}
+
+// Every finding (not note) of the earlier runs of a pair, GSTIN and month, newest run first.
+func (q *Queries) PairFindingKeys(ctx context.Context, arg PairFindingKeysParams) ([]PairFindingKeysRow, error) {
+	rows, err := q.db.Query(ctx, pairFindingKeys,
+		arg.CompanyID,
+		arg.Pair,
+		arg.Gstin,
+		arg.Period,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PairFindingKeysRow
+	for rows.Next() {
+		var i PairFindingKeysRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Kind,
+			&i.Field,
+			&i.MatchKey,
+			&i.Message,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recentRuns = `-- name: RecentRuns :many
+SELECT id, pair, gstin, period, ran_at, ran_by_name, differences FROM (
+    SELECT DISTINCT ON (r.pair, r.gstin, r.period) r.id, r.pair, r.gstin, r.period, r.ran_at, u.name AS ran_by_name,
+           (SELECT count(*) FROM findings f WHERE f.run_id = r.id AND f.kind <> 'note')::int AS differences
+    FROM recon_runs r JOIN users u ON u.id = r.ran_by
+    WHERE r.company_id = $1 AND r.firm_id = $2
+    ORDER BY r.pair, r.gstin, r.period, r.ran_at DESC, r.id DESC
+) x ORDER BY ran_at DESC
+`
+
+type RecentRunsParams struct {
+	CompanyID int64
+	FirmID    int64
+}
+
+type RecentRunsRow struct {
+	ID          int64
+	Pair        string
+	Gstin       string
+	Period      string
+	RanAt       pgtype.Timestamptz
+	RanByName   string
+	Differences int32
+}
+
+// The latest run of each pair, GSTIN and month, newest first.
+func (q *Queries) RecentRuns(ctx context.Context, arg RecentRunsParams) ([]RecentRunsRow, error) {
+	rows, err := q.db.Query(ctx, recentRuns, arg.CompanyID, arg.FirmID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecentRunsRow
+	for rows.Next() {
+		var i RecentRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Pair,
+			&i.Gstin,
+			&i.Period,
+			&i.RanAt,
+			&i.RanByName,
+			&i.Differences,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const runFindings = `-- name: RunFindings :many
-SELECT id, kind, field, match_key, books_paise, filed_paise, books_source, filed_source, message
+SELECT id, kind, field, match_key, books_paise, filed_paise, books_source, filed_source, message, state, affects
 FROM findings
 WHERE run_id = $1
 ORDER BY id
@@ -236,6 +593,8 @@ type RunFindingsRow struct {
 	BooksSource string
 	FiledSource string
 	Message     string
+	State       string
+	Affects     []string
 }
 
 func (q *Queries) RunFindings(ctx context.Context, runID int64) ([]RunFindingsRow, error) {
@@ -257,7 +616,47 @@ func (q *Queries) RunFindings(ctx context.Context, runID int64) ([]RunFindingsRo
 			&i.BooksSource,
 			&i.FiledSource,
 			&i.Message,
+			&i.State,
+			&i.Affects,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const similarities = `-- name: Similarities :many
+SELECT a.i::int AS a, b.j::int AS b, (similarity(a.t, b.t) * 100)::int AS percent
+FROM unnest($1::text[]) WITH ORDINALITY AS a(t, i)
+CROSS JOIN unnest($2::text[]) WITH ORDINALITY AS b(t, j)
+`
+
+type SimilaritiesParams struct {
+	LeftTexts  []string
+	RightTexts []string
+}
+
+type SimilaritiesRow struct {
+	A       int32
+	B       int32
+	Percent int32
+}
+
+// pg_trgm similarity of every pair of the two lists, in whole percent.
+func (q *Queries) Similarities(ctx context.Context, arg SimilaritiesParams) ([]SimilaritiesRow, error) {
+	rows, err := q.db.Query(ctx, similarities, arg.LeftTexts, arg.RightTexts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SimilaritiesRow
+	for rows.Next() {
+		var i SimilaritiesRow
+		if err := rows.Scan(&i.A, &i.B, &i.Percent); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

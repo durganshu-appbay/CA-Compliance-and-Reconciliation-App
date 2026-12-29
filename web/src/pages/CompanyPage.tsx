@@ -1,27 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { BooksPanel } from '@/components/BooksPanel'
 import { CalendarView } from '@/components/CalendarView'
 import { CompanyDetailsForm } from '@/components/CompanyDetailsForm'
 import { DocumentsList } from '@/components/DocumentsList'
-import { FindingsTable } from '@/components/FindingsTable'
 import { FormsList } from '@/components/FormsList'
 import { OnboardingForm } from '@/components/OnboardingForm'
 import { PortalPanel } from '@/components/PortalPanel'
+import { ReconPanel } from '@/components/ReconPanel'
 import { ReturnsPanel } from '@/components/ReturnsPanel'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ChevronLeft } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ErrorState, LoadingRows } from '@/components/States'
 import { type Company, api } from '@/lib/api'
 import { type CompanyTab, Link, companyPath } from '@/lib/router'
-
-function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : 'Something went wrong.'
-}
 
 const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'details', label: 'Details' },
@@ -32,7 +23,7 @@ const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'portal', label: 'Portal data' },
   { id: 'books', label: 'Books' },
   { id: 'returns', label: 'Returns' },
-  { id: 'gstr1', label: 'GSTR-1 reconciliation' },
+  { id: 'gstr1', label: 'Reconciliation' },
 ]
 
 // CompanyPage is one company at /companies/:id/:tab: a header that stays in view, and the tab.
@@ -121,104 +112,7 @@ function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
       {tab === 'portal' && <PortalPanel companyId={company.id} />}
       {tab === 'books' && <BooksPanel companyId={company.id} />}
       {tab === 'returns' && <ReturnsPanel company={company} />}
-      {tab === 'gstr1' && <Gstr1Panel company={company} />}
-    </div>
-  )
-}
-
-function Gstr1Panel({ company }: { company: Company }) {
-  const queryClient = useQueryClient()
-  const [month, setMonth] = useState('')
-  const [gstin, setGstin] = useState(company.gstins[0] ?? '')
-
-  const findings = useQuery({ queryKey: ['findings', company.id], queryFn: () => api.findings(company.id) })
-
-  const reconcile = useMutation({
-    mutationFn: () => api.reconcile(company.id, gstin, month),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['findings', company.id] }),
-  })
-
-  return (
-    <div className="grid grid-cols-1 gap-6">
-
-      <div className="flex flex-wrap items-end gap-4 rounded-lg border bg-card px-4 py-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="month">Month</Label>
-          <Input id="month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="gstin">GSTIN</Label>
-          <select
-            id="gstin"
-            value={gstin}
-            onChange={(e) => setGstin(e.target.value)}
-            className="h-9 rounded-md border border-input bg-card px-3 text-sm"
-          >
-            {company.gstins.map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-semibold">1. Books from Tally</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            <p className="text-sm text-muted-foreground">
-              GSTR-1 reads the books as last synced from Tally. Sync the month's financial year on the{' '}
-              <Link href={companyPath(company.id, 'books')} className="text-primary underline">
-                Books tab
-              </Link>{' '}
-              first.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-semibold">2. Filed GSTR-1</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            <p className="text-sm text-muted-foreground">
-              Upload the GSTR-1 JSON downloaded from the GST portal on the{' '}
-              <Link href={companyPath(company.id, 'documents')} className="text-primary underline">
-                Documents tab
-              </Link>
-              , under the month's GST portal downloads. What was read is on the{' '}
-              <Link href={companyPath(company.id, 'portal')} className="text-primary underline">
-                Portal data tab
-              </Link>
-              .
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-semibold">3. Reconcile</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            <p className="text-sm text-muted-foreground">Compares the books with the filed GSTR-1 for the month.</p>
-            <Button disabled={!month || !gstin || reconcile.isPending} onClick={() => reconcile.mutate()}>
-              {reconcile.isPending ? 'Reconciling…' : 'Run reconciliation'}
-            </Button>
-            {reconcile.isError && <p className="text-sm text-destructive">{errorText(reconcile.error)}</p>}
-          </CardContent>
-        </Card>
-      </div>
-
-      <section className="grid gap-3">
-        <h2 className="text-[15px] font-semibold">Findings</h2>
-        {findings.isPending && <LoadingRows label="Loading the findings" />}
-        {findings.isError && <ErrorState message="Could not load the findings." onRetry={() => findings.refetch()} />}
-        {findings.isSuccess && !findings.data && (
-          <p className="rounded-lg border bg-card px-4 py-8 text-center text-muted-foreground">No reconciliation has been run for this company yet.</p>
-        )}
-        {findings.data && <FindingsTable run={findings.data} />}
-      </section>
+      {tab === 'gstr1' && <ReconPanel company={company} />}
     </div>
   )
 }
