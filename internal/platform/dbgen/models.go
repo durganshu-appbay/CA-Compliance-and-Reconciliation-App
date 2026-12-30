@@ -413,6 +413,18 @@ type LedgerCategorySuggestion struct {
 	SuggestedAt pgtype.Timestamptz
 }
 
+type LlmSetting struct {
+	FirmID    int64
+	Provider  string
+	Url       string
+	Model     string
+	Enabled   bool
+	KeySealed []byte
+	KeyLast4  string
+	UpdatedBy int64
+	UpdatedAt pgtype.Timestamptz
+}
+
 type PortalRead struct {
 	ID         int64
 	FirmID     int64

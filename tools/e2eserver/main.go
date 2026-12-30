@@ -12,6 +12,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"log/slog"
@@ -30,13 +31,14 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/llmsettings"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
-	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm/llmtest"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/secret"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/push"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
@@ -113,6 +115,10 @@ func run() error {
 	if _, err := authSvc.CreateUser(ctx, "E2E Test Firm", email, "E2E Test CA", auth.RoleCA, password); err != nil {
 		return err
 	}
+	// The firm's admin, for Settings, AI model.
+	if _, err := authSvc.CreateUser(ctx, "E2E Test Firm", "admin@e2e.test", "E2E Test Admin", auth.RoleAdmin, password); err != nil {
+		return err
+	}
 	if _, err := companies.NewService(pool).Create(ctx, "E2E Test Firm", "Shree Test Traders Pvt Ltd",
 		"AAACS1234Q", "27AAACS1234Q1Z5"); err != nil {
 		return err
@@ -139,7 +145,17 @@ func run() error {
 	})
 	defer model.Close()
 	tallySvc := tally.NewService(pool, tally.NewClient(fake.URL))
-	jobs, err := tally.NewScheduler(pool, tallySvc, 0, llm.New(model.URL, "e2e-fake-model", ""))
+	// The AI model settings: a throwaway master key; with nothing saved, the fake model is used.
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return err
+	}
+	box, err := secret.ParseKey(base64.StdEncoding.EncodeToString(key))
+	if err != nil {
+		return err
+	}
+	llmSettings := llmsettings.NewService(pool, box, true, llmsettings.Fallback{URL: model.URL, Model: "e2e-fake-model"})
+	jobs, err := tally.NewScheduler(pool, tallySvc, 0, llmSettings.ClientFor)
 	if err != nil {
 		return err
 	}
@@ -152,19 +168,20 @@ func run() error {
 	portalSvc := portal.NewService(pool)
 	docs.ReadWith(portalSvc) // portal downloads are read when uploaded
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, Handler: server.New(cfg, server.Services{
-		Auth:       authSvc,
-		Companies:  companies.NewService(pool),
-		Tally:      tallySvc,
-		Recon:      recon.NewService(pool),
-		Onboarding: onboarding.NewService(pool),
-		Documents:  docs,
-		Portal:     portalSvc,
-		Compliance: compliance.NewService(pool),
-		Push:       push.NewService(pool, tally.NewService(pool, tally.NewClient(fake.URL)), recon.NewService(pool)),
-		Payroll:    payroll.NewService(pool),
-		TDS:        tds.NewService(pool, cfg.FVUDir),
-		Liability:  liability.NewService(pool),
-		Prepare:    prepare.NewService(pool),
+		Auth:        authSvc,
+		Companies:   companies.NewService(pool),
+		Tally:       tallySvc,
+		Recon:       recon.NewService(pool),
+		Onboarding:  onboarding.NewService(pool),
+		Documents:   docs,
+		Portal:      portalSvc,
+		LLMSettings: llmSettings,
+		Compliance:  compliance.NewService(pool),
+		Push:        push.NewService(pool, tally.NewService(pool, tally.NewClient(fake.URL)), recon.NewService(pool)),
+		Payroll:     payroll.NewService(pool),
+		TDS:         tds.NewService(pool, cfg.FVUDir),
+		Liability:   liability.NewService(pool),
+		Prepare:     prepare.NewService(pool),
 	}, web.Dist())}
 
 	go func() {

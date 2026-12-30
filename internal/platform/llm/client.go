@@ -30,7 +30,9 @@ func New(url, model, key string) *Client {
 	if url == "" {
 		return nil
 	}
-	return &Client{url: strings.TrimRight(url, "/"), model: model, key: key, http: &http.Client{Timeout: 2 * time.Minute}}
+	// Redirects are never followed: a redirect could send the key to another host.
+	return &Client{url: strings.TrimRight(url, "/"), model: model, key: key, http: &http.Client{Timeout: 2 * time.Minute,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 // Model is the model's name, recorded with what it suggested.

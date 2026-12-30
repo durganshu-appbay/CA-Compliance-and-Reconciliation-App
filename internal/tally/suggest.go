@@ -15,7 +15,7 @@ import (
 )
 
 // ErrNoLLM is returned when suggestions are asked for but no language model is set up.
-var ErrNoLLM = errors.New("tally: no language model is set up for suggestions (CA_LLM_URL)")
+var ErrNoLLM = errors.New("tally: no AI model is set up for suggestions (Settings, AI model)")
 
 // SuggestCategoriesArgs is River's job that asks the language model for categories of a
 // company's ledgers that no rule categorises (plan 2.7). The model's answer is only a hint.
@@ -30,26 +30,39 @@ func (SuggestCategoriesArgs) Kind() string { return "llm_suggest_categories" }
 type SuggestCategoriesWorker struct {
 	river.WorkerDefaults[SuggestCategoriesArgs]
 	svc *Service
-	llm *llm.Client
+	ai  llm.Source
 }
 
 func (w *SuggestCategoriesWorker) Work(ctx context.Context, job *river.Job[SuggestCategoriesArgs]) error {
-	_, err := w.svc.SuggestCategories(ctx, w.llm, job.Args.FirmID, job.Args.CompanyID)
+	c, err := w.ai(ctx, job.Args.FirmID)
+	if err != nil || c == nil {
+		return err // turned off since the job was queued: nothing to do
+	}
+	_, err = w.svc.SuggestCategories(ctx, c, job.Args.FirmID, job.Args.CompanyID)
 	return err
 }
 
-// UseJobs gives the service the River client that runs the language model's jobs.
-func (s *Service) UseJobs(jobs *river.Client[pgx.Tx]) { s.jobs = jobs }
+// UseJobs gives the service the River client that runs the language model's jobs, and where
+// each firm's model client comes from.
+func (s *Service) UseJobs(jobs *river.Client[pgx.Tx], ai llm.Source) { s.jobs, s.ai = jobs, ai }
 
-// SuggestionsOn says whether a language model is set up to suggest categories.
-func (s *Service) SuggestionsOn() bool { return s.jobs != nil }
+// SuggestionsOn says whether a language model is set up for the firm to suggest categories.
+func (s *Service) SuggestionsOn(ctx context.Context, firmID int64) (bool, error) {
+	if s.jobs == nil || s.ai == nil {
+		return false, nil
+	}
+	c, err := s.ai(ctx, firmID)
+	return c != nil, err
+}
 
 // RequestSuggestions queues the job that suggests categories for the company's ledgers.
 func (s *Service) RequestSuggestions(ctx context.Context, u auth.User, companyID int64) error {
 	if err := s.checkCompany(ctx, u, companyID); err != nil {
 		return err
 	}
-	if s.jobs == nil {
+	if on, err := s.SuggestionsOn(ctx, u.FirmID); err != nil {
+		return err
+	} else if !on {
 		return ErrNoLLM
 	}
 	_, err := s.jobs.Insert(ctx, SuggestCategoriesArgs{FirmID: u.FirmID, CompanyID: companyID}, &river.InsertOpts{MaxAttempts: 3})

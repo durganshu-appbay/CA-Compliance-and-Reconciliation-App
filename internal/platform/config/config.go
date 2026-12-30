@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/secret"
 )
 
 // Mode says which deployment the server is running as.
@@ -31,11 +33,14 @@ type Config struct {
 	LLMURL             string        // the language model's OpenAI-compatible server (vLLM); "": off
 	LLMModel           string        // the model it serves, such as the Gemma 4 name vLLM was started with
 	LLMKey             string        // its API key, if it has one
+	// SecretBox encrypts secrets kept in the database (a firm's model API key) with CA_SECRET_KEY;
+	// nil when it is not set: such secrets cannot then be saved.
+	SecretBox *secret.Box
 }
 
 // Load reads CA_MODE, CA_DATABASE_URL, CA_MIGRATE_DATABASE_URL, CA_LISTEN_ADDR, CA_SESSION_TTL
-// CA_TALLY_URL, CA_DOCUMENTS_DIR, CA_TALLY_SYNC_EVERY, CA_FVU_DIR, CA_LLM_URL, CA_LLM_MODEL and
-// CA_LLM_API_KEY.
+// CA_TALLY_URL, CA_DOCUMENTS_DIR, CA_TALLY_SYNC_EVERY, CA_FVU_DIR, CA_LLM_URL, CA_LLM_MODEL,
+// CA_LLM_API_KEY and CA_SECRET_KEY.
 func Load() (Config, error) { return load(os.Getenv) }
 
 func load(getenv func(string) string) (Config, error) {
@@ -75,6 +80,11 @@ func load(getenv func(string) string) (Config, error) {
 		}
 		c.TallySyncEvery = every
 	}
+	box, err := secret.ParseKey(getenv("CA_SECRET_KEY"))
+	if err != nil {
+		return Config{}, err
+	}
+	c.SecretBox = box
 	c.SecureCookies = c.Mode == ModeWeb
 	return c, nil
 }

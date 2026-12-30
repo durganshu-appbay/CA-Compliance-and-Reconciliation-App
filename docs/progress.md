@@ -3,7 +3,7 @@
 ## Current step
 
 Step 4 of 6 (Spec 2) is built (PRs #16 to #26). Follow-ups from your answers of 2026-12-30, three PRs:
-A compliance values page (this PR), B LLM settings page, C files users upload. Spec 3 waits.
+A compliance values page (#27), B AI model settings page (this PR), C files users upload. Spec 3 waits.
 
 ## Done
 
@@ -12,8 +12,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-22/23 Step 1 (#2); GSTR-1 slice (#3); Spec 1 (#4 to #15): forms, rules, due dates, documents
 - 2026-12-28/30 Spec 2: 4a Tally pull, 4b portal, 4c GST forms, 4d recon, 4e liability, 4f TDS,
   4g payroll, 4h push to Tally, 4i ITR-6, 4j web connector, 4k LLM client (#16 to #26)
-- 2026-12-30 A compliance values: Settings page; dated versions per firm; CA/manager propose, CA
-  confirms; value in force on the date (mid-month splits); recalc marks; values looked up officially
+- 2026-12-30 A compliance values page (#27): dated per firm, value in force on the date, recalc marks;
+  B AI model page (admin): key sealed with CA_SECRET_KEY, never returned or logged, URL rules, test
 
 ## In progress
 
@@ -22,7 +22,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** PR B (LLM settings page), then PR C (uploaded files); a CA works through
+1. **Exact next step:** PR C (files users upload); a CA works through
    "Needs CA check" and "Not entered" on the Compliance values page
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption

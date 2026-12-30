@@ -129,7 +129,12 @@ func (h handlers) ledgerCategories(w http.ResponseWriter, r *http.Request) {
 		tallyError(w, r, err)
 		return
 	}
-	writeJSON(w, map[string]any{"ledgers": ledgers, "categories": options, "suggestions": h.Tally.SuggestionsOn()})
+	on, err := h.Tally.SuggestionsOn(r.Context(), auth.UserFrom(r.Context()).FirmID)
+	if err != nil {
+		tallyError(w, r, err)
+		return
+	}
+	writeJSON(w, map[string]any{"ledgers": ledgers, "categories": options, "suggestions": on})
 }
 
 // suggestCategories queues the language model's suggestions for ledgers with no category.
