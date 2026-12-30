@@ -1,0 +1,47 @@
+{
+  "ITR": {
+    "ITR6": {
+      "CreationInfo": {
+        "SWVersionNo": "1.0",
+        "SWCreatedBy": "SW00000000",
+        "JSONCreatedBy": "SW00000000",
+        "JSONCreationDate": "2027-09-30",
+        "IntermediaryCity": "Mumbai",
+        "Digest": "-"
+      },
+      "Form_ITR6": {
+        "FormName": "ITR-6",
+        "Description": "For Companies other than companies claiming exemption under section 11",
+        "AssessmentYear": "2027",
+        "SchemaVer": "Ver1.0",
+        "FormVer": "Ver1.0"
+      },
+      "PartA_GEN1": {
+        "OrgFirmInfo": {
+          "AssesseeName": {
+            "SurNameOrOrgName": "Shree Test Traders Pvt Ltd"
+          },
+          "PAN": "AAACS1234Q"
+        }
+      },
+      "TradingAccount": {
+        "SaleOfGoods": 117000,
+        "SaleOfServices": 0,
+        "OperatingRevenueTotal": 0,
+        "SalesGrossReceiptsTotal": 117000,
+        "TotRevenueFrmOperations": 117000,
+        "Purchases": 37000
+      },
+      "PARTA_PL": {
+        "DebitsToPL": {
+          "DebitPlAcnt": {
+            "PBT": 6000
+          }
+        }
+      },
+      "PARTA_BSFor6FrmAY13": {
+        "TotalAssets": 554650
+      }
+    }
+  }
+}

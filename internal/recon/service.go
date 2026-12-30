@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/annual"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms"
@@ -37,6 +38,7 @@ var (
 	ErrNoBooks          = errors.New("recon: this month's financial year has not been synced from Tally; sync it on the Books tab first")
 	ErrNoRun            = errors.New("recon: no reconciliation has been run for this company")
 	ErrNoForm168        = errors.New("recon: no Form 26AS or Form 168 has been uploaded for this financial year")
+	ErrNoITR            = errors.New("recon: no ITR-6 JSON has been uploaded for this financial year")
 )
 
 // Pairs that can be reconciled, and the form each one checks.
@@ -49,6 +51,7 @@ var Pairs = map[string]string{
 	"liability":       "LIABILITY", // tax due in the books against tax paid by the due date
 	"tds_rates":       "TDS_RATES", // each TDS deduction against the section's rate
 	"form168":         "FORM168",   // TDS customers deducted in the books against Form 168 Part I
+	"itr6":            "ITR6",      // the filed ITR-6 against the trial balance of the year
 }
 
 // Service runs reconciliations and reads their findings. Filed returns are uploaded on the
@@ -123,6 +126,8 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, pair, g
 		findings, err = fromTDS(tds.RateIssues(ctx, q, companyID, start))
 	case "form168":
 		findings, err = fromTDS(tds.Form168Issues(ctx, q, companyID, tally.FYOf(start).String(), similarity(ctx, q)))
+	case "itr6":
+		findings, err = fromAnnual(annual.ITRIssues(ctx, q, u.FirmID, companyID, tally.FYOf(start).String()))
 	default:
 		findings, err = s.prepared(ctx, q, companyID, form, gstin, period, &r)
 	}
@@ -281,6 +286,21 @@ func similarity(ctx context.Context, q *dbgen.Queries) Similarity {
 }
 
 // fromTDS turns the TDS checks' issues into findings.
+func fromAnnual(issues []annual.Issue, err error) ([]Finding, error) {
+	if errors.Is(err, annual.ErrNoReturn) {
+		return nil, ErrNoITR
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Finding, len(issues))
+	for i, x := range issues {
+		out[i] = Finding{Kind: x.Kind, Field: x.Field, Key: x.Key, Books: x.Books, Filed: x.Other,
+			BooksSource: x.BooksSource, FiledSource: x.OtherSource, Message: x.Message}
+	}
+	return out, nil
+}
+
 func fromTDS(issues []tds.Issue, err error) ([]Finding, error) {
 	if errors.Is(err, tds.ErrNoForm168) {
 		return nil, ErrNoForm168

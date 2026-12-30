@@ -18,6 +18,7 @@ export const pairs: { id: ReconPair; label: string; needs: string }[] = [
   { id: 'liability', label: 'Tax paid by the due date (liability ledger)', needs: 'nothing more (GST and TDS of the whole company)' },
   { id: 'tds_rates', label: 'TDS deducted at the section rate', needs: 'each TDS ledger\'s section code (TDS tab)' },
   { id: 'form168', label: 'TDS deducted by customers against Form 168', needs: 'the year\'s Form 26AS or Form 168 on the Documents tab' },
+  { id: 'itr6', label: 'Annual: the filed ITR-6 against the trial balance', needs: 'the year\'s ITR-6 JSON on the Documents tab (choose any month of the year)' },
 ]
 
 function errorText(e: unknown): string {

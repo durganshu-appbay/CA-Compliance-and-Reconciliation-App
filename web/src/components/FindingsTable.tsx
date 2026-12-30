@@ -26,6 +26,7 @@ const kindLabels: Record<string, string> = {
   liability_shortfall: 'Tax short on the due date',
   tds_rate_differs: 'TDS differs from the section rate',
   form168_differs: 'TDS differs from Form 168',
+  itr_differs: 'ITR figure differs from the books',
   form168_not_in_books: 'In Form 168, not in books',
   form168_not_in_168: 'In books, not in Form 168',
   form168_total_differs: 'Year TDS differs',
