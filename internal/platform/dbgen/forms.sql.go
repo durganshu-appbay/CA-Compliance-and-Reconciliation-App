@@ -339,37 +339,6 @@ func (q *Queries) SetPreparedFormStatus(ctx context.Context, arg SetPreparedForm
 	return result.RowsAffected(), nil
 }
 
-const thresholdValues = `-- name: ThresholdValues :many
-SELECT value, effective_from, effective_to FROM thresholds WHERE key = $1 AND value IS NOT NULL
-ORDER BY effective_from NULLS FIRST
-`
-
-type ThresholdValuesRow struct {
-	Value         pgtype.Int8
-	EffectiveFrom pgtype.Date
-	EffectiveTo   pgtype.Date
-}
-
-func (q *Queries) ThresholdValues(ctx context.Context, key string) ([]ThresholdValuesRow, error) {
-	rows, err := q.db.Query(ctx, thresholdValues, key)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ThresholdValuesRow
-	for rows.Next() {
-		var i ThresholdValuesRow
-		if err := rows.Scan(&i.Value, &i.EffectiveFrom, &i.EffectiveTo); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const voucherItemsInPeriod = `-- name: VoucherItemsInPeriod :many
 SELECT i.voucher_id, i.ledger_name, coalesce(s.guid, '')::text AS item_guid
 FROM book_items i

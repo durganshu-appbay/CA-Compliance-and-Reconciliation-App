@@ -14,6 +14,7 @@ import (
 	"github.com/expr-lang/expr/vm"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
 )
@@ -135,7 +136,7 @@ func (s *Service) Forms(ctx context.Context, u auth.User, companyID int64, asOf 
 	if err != nil {
 		return FormsView{}, err
 	}
-	thresholds, err := loadThresholds(ctx, q, asOf)
+	thresholds, err := loadThresholds(ctx, q, u.FirmID, asOf)
 	if err != nil {
 		return FormsView{}, err
 	}
@@ -230,33 +231,24 @@ func decide(r rule, qs *questionSet, facts map[string]any, visible map[string]bo
 	return "", nil, nil
 }
 
-func loadThresholds(ctx context.Context, q *dbgen.Queries, asOf time.Time) (map[string]threshold, error) {
-	rows, err := q.ListThresholds(ctx)
+func loadThresholds(ctx context.Context, q *dbgen.Queries, firmID int64, asOf time.Time) (map[string]threshold, error) {
+	items, err := q.ComplianceItems(ctx)
+	if err != nil {
+		return nil, err
+	}
+	set, err := compliance.Load(ctx, q, firmID, "threshold.")
 	if err != nil {
 		return nil, err
 	}
 	// Every key is known (so rules compile); the value is the one in force on asOf, if any.
 	out := map[string]threshold{}
-	var from = map[string]time.Time{}
-	for _, r := range rows {
-		name := thresholdPrefix + r.Key
-		if _, ok := out[name]; !ok {
-			out[name] = threshold{description: r.Description}
-		}
-		if !inForce(r.EffectiveFrom, r.EffectiveTo, asOf) {
+	for _, it := range items {
+		key, ok := strings.CutPrefix(it.ID, "threshold.")
+		if !ok {
 			continue
 		}
-		start := r.EffectiveFrom.Time // zero when there is no known start
-		if prev, ok := from[name]; ok && !start.After(prev) {
-			continue
-		}
-		from[name] = start
-		t := threshold{description: r.Description, caChecked: r.CaChecked}
-		if r.Value.Valid {
-			v := r.Value.Int64
-			t.value = &v
-		}
-		out[name] = t
+		v := set.On(it.ID, asOf)
+		out[thresholdPrefix+key] = threshold{description: it.Description, value: v.Amount, caChecked: v.Status == compliance.Confirmed}
 	}
 	return out, nil
 }

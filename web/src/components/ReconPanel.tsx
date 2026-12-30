@@ -1,3 +1,4 @@
+import { RecalcNotice } from '@/components/RecalcNotice'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FindingsTable } from '@/components/FindingsTable'
@@ -120,6 +121,7 @@ export function ReconPanel({ company }: { company: Company }) {
             This reconciliation has not been run for {monthLabel(month)} yet.
           </p>
         )}
+        {findings.data && <RecalcNotice reasons={findings.data.recalc} action="reconcile again" />}
         {findings.data && <FindingsTable run={findings.data} />}
       </section>
 

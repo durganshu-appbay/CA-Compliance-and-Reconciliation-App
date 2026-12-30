@@ -14,3 +14,6 @@ LIMIT 1;
 SELECT employee_code, name, uan, esic_ip, gross_paise, epf_wages_paise, days_paid, ncp_days, eps_member,
        last_working_day, esic_reason
 FROM salary_rows WHERE read_id = $1 ORDER BY position;
+
+-- name: CompanyAnswer :one
+SELECT value FROM company_answers WHERE company_id = $1 AND question_key = $2;

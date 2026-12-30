@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/connector"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
@@ -47,6 +48,7 @@ type Services struct {
 	// takes the firm's requests to TallyPrime from /api/connector.
 	Relay      *connector.Relay
 	Connectors *connector.Tokens
+	Compliance *compliance.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -71,6 +73,10 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 			r.Post("/companies", h.createCompany)
 			r.Get("/users", h.listPeople)
 			r.Get("/gst-states", h.listStates)
+			r.Get("/compliance-values", h.complianceValues)
+			r.Post("/compliance-values", h.complianceProposal)
+			r.Post("/compliance-values/impact", h.complianceImpact)
+			r.Post("/compliance-values/{valueID}/confirm", h.complianceConfirm)
 			r.Route("/companies/{companyID}", func(r chi.Router) {
 				r.Get("/", h.getCompany)
 				r.Put("/", h.updateCompany)

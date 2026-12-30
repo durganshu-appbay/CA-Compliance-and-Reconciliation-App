@@ -1,11 +1,8 @@
--- name: TaxRateValues :many
-SELECT value, effective_from, effective_to FROM tax_rates WHERE key = $1 AND value IS NOT NULL
-ORDER BY effective_from NULLS FIRST;
-
 -- name: MonthAfterDueRule :one
--- A form's monthly due-date rule (day N of the next month), for monthly filers.
-SELECT params FROM due_date_rules
-WHERE form_code = $1 AND kind = 'month_after' AND gst_frequency IN ('', 'monthly') AND params IS NOT NULL
+-- A form's monthly due-date rule (day N of the next month), for monthly filers; its parameters
+-- are compliance values ('due.<id>').
+SELECT id FROM due_date_rules
+WHERE form_code = $1 AND kind = 'month_after' AND gst_frequency IN ('', 'monthly')
 ORDER BY id
 LIMIT 1;
 

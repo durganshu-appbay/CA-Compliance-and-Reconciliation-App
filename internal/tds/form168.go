@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
@@ -38,7 +39,7 @@ const (
 )
 
 // RateIssues checks the rate of the month's deductions ("YYYY-MM").
-func RateIssues(ctx context.Context, q *dbgen.Queries, companyID int64, month time.Time) ([]Issue, error) {
+func RateIssues(ctx context.Context, q *dbgen.Queries, firmID, companyID int64, month time.Time) ([]Issue, error) {
 	vs, err := books.Load(ctx, q, companyID, month, month.AddDate(0, 1, -1))
 	if err != nil {
 		return nil, err
@@ -52,31 +53,28 @@ func RateIssues(ctx context.Context, q *dbgen.Queries, companyID int64, month ti
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.TDSSectionRates(ctx)
+	set, err := compliance.Load(ctx, q, firmID, "")
 	if err != nil {
 		return nil, err
 	}
+	// The rate in force on the deduction's date; a rate for the deductee's kind before "any".
 	rateFor := func(sec, kind string, on time.Time) (int64, bool) {
-		for _, r := range rows {
-			if r.SectionCode != sec || (r.Deductee != "any" && r.Deductee != kind) {
-				continue
-			}
-			if (!r.EffectiveFrom.Valid || !on.Before(r.EffectiveFrom.Time)) && (!r.EffectiveTo.Valid || !on.After(r.EffectiveTo.Time)) {
-				return r.RateBp, true
-			}
+		if bp, _, ok := set.Amount("tds."+sec+"."+kind, on); ok {
+			return bp, true
 		}
-		return 0, false
+		bp, _, ok := set.Amount("tds."+sec+".any", on)
+		return bp, ok
 	}
-	noPAN, err := q.TaxRateValues(ctx, "tds_no_pan_rate")
-	if err != nil {
-		return nil, err
-	}
-	var noPANBp int64
-	if len(noPAN) > 0 {
-		noPANBp = noPAN[len(noPAN)-1].Value.Int64
+	// Without a PAN: the section's own least rate if it has one (5% for 1031, 1035), else 20%.
+	noPAN := func(sec string, on time.Time) (int64, bool) {
+		if bp, _, ok := set.Amount("tds_no_pan."+sec, on); ok {
+			return bp, true
+		}
+		bp, _, ok := set.Amount("rate.tds_no_pan_rate", on)
+		return bp, ok
 	}
 	var out []Issue
-	for _, r := range CheckRates(ds, func(g string) string { return sections[g] }, rateFor, noPANBp) {
+	for _, r := range CheckRates(ds, func(g string) string { return sections[g] }, rateFor, noPAN) {
 		d := r.Deduction
 		key := d.Voucher + "|" + d.Ledger
 		if !r.Checked {

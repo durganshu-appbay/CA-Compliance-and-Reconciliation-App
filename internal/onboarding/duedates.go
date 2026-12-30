@@ -17,11 +17,13 @@ const (
 
 // dueParams are a due-date rule's parameters. nil params mean the due date is not yet entered.
 type dueParams struct {
-	Day      int      `json:"day"`
-	MarchDay int      `json:"march_day"`
-	Dates    []string `json:"dates"`
-	Anchor   string   `json:"anchor"`
-	Days     int      `json:"days"`
+	Day           int      `json:"day"`
+	MarchDay      int      `json:"march_day"`
+	Dates         []string `json:"dates"`
+	Anchor        string   `json:"anchor"`
+	Days          int      `json:"days"`
+	StateDay      bool     `json:"state_day"`       // after_quarter: the day is per state (QRMP values)
+	NotQuarterEnd bool     `json:"not_quarter_end"` // month_after: not for the last month of a quarter
 }
 
 // period is the stretch of time a return covers.
@@ -127,7 +129,7 @@ func dueDate(kind string, p dueParams, per period, index int, agm *time.Time) (t
 }
 
 func parseDueParams(raw []byte) (*dueParams, error) {
-	if raw == nil {
+	if len(raw) == 0 {
 		return nil, nil
 	}
 	var p dueParams

@@ -1,3 +1,4 @@
+import { RecalcNotice } from '@/components/RecalcNotice'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ErrorState, LoadingRows, Panel } from '@/components/States'
@@ -141,6 +142,7 @@ function PreparedView({ companyId, formId }: { companyId: number; formId: number
       aside={`${d.status === 'draft' ? 'Draft' : 'Under review'} · ${d.blanks} blank`}
     >
       <div className="grid gap-4 p-4" data-testid="prepared-form">
+        <RecalcNotice reasons={d.recalc} action="prepare the form again" />
         <div className="flex flex-wrap items-center gap-3">
           {d.form !== 'PMT06' &&
             (fileBlocked ? (

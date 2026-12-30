@@ -36,6 +36,7 @@ type Statement struct {
 	Challans []Challan
 	Lines    []Allocation // the quarter's deductions, each with the challan that paid it
 	Section  func(ledgerGUID string) string
+	Notes    []string // for the screen, not the file: deductions left out, and why
 }
 
 var (

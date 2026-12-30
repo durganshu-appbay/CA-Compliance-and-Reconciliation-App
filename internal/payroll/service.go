@@ -2,15 +2,19 @@ package payroll
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
@@ -71,11 +75,12 @@ func (s *Service) Get(ctx context.Context, u auth.User, companyID int64, period 
 			emps[i].LastWorkingDay = &t
 		}
 	}
-	rates, err := loadRates(ctx, q)
+	rates, notes, err := loadRates(ctx, q, u.FirmID, companyID, period)
 	if err != nil {
 		return Month{}, err
 	}
 	m := Month{Period: period, FileName: reg.OriginalName, Returns: Prepare(emps, rates), Totals: map[string]int64{}}
+	m.Problems = append(notes, m.Problems...)
 	for _, l := range m.ECR {
 		m.Totals["ecrEEShare"] += l.EEShare
 		m.Totals["ecrEPSShare"] += l.EPSShare
@@ -123,28 +128,53 @@ func (s *Service) audit(ctx context.Context, u auth.User, companyID int64, perio
 		EntityID: strconv.FormatInt(companyID, 10) + ":" + period, Action: "download_" + file, New: map[string]any{"lines": lines}})
 }
 
-func loadRates(ctx context.Context, q *dbgen.Queries) (Rates, error) {
-	var r Rates
-	for key, dst := range map[string]*int64{"epf_employee_rate": &r.EPFEmployeeBP, "eps_rate": &r.EPSBP,
-		"esi_employee_rate": &r.ESIEmployeeBP, "esi_employer_rate": &r.ESIEmployerBP} {
-		rows, err := q.TaxRateValues(ctx, key)
-		if err != nil {
-			return Rates{}, err
-		}
-		if len(rows) == 0 {
-			return Rates{}, fmt.Errorf("%w: %s", ErrNoRate, key)
-		}
-		*dst = rows[len(rows)-1].Value.Int64
+// loadRates reads the rates and ceilings for a wage month ("2026-09"): rates and the ESI limit
+// in force on the 1st, the wage ceiling day by day, and whether the company pays PF up to the
+// ceiling. notes say what the screen should know (a rate that changes within the month).
+func loadRates(ctx context.Context, q *dbgen.Queries, firmID, companyID int64, period string) (r Rates, notes []string, err error) {
+	start, err := time.Parse("2006-01", period)
+	if err != nil {
+		return Rates{}, nil, ErrBadPeriod
 	}
-	for key, dst := range map[string]*money.Paise{"eps_wage_ceiling": &r.EPSCeiling, "esi_wage_limit": &r.ESILimit} {
-		rows, err := q.ThresholdValues(ctx, key)
-		if err != nil {
-			return Rates{}, err
-		}
-		if len(rows) == 0 {
-			return Rates{}, fmt.Errorf("%w: %s", ErrNoRate, key)
-		}
-		*dst = money.Paise(rows[len(rows)-1].Value.Int64)
+	end := start.AddDate(0, 1, -1)
+	set, err := compliance.Load(ctx, q, firmID, "")
+	if err != nil {
+		return Rates{}, nil, err
 	}
-	return r, nil
+	for item, dst := range map[string]*int64{"rate.epf_employee_rate": &r.EPFEmployeeBP, "rate.eps_rate": &r.EPSBP,
+		"rate.esi_employee_rate": &r.ESIEmployeeBP, "rate.esi_employer_rate": &r.ESIEmployerBP, "threshold.esi_wage_limit": (*int64)(&r.ESILimit)} {
+		v, ver, ok := set.Amount(item, start)
+		if !ok {
+			return Rates{}, nil, fmt.Errorf("%w: %s", ErrNoRate, item)
+		}
+		*dst = v
+		if len(set.Segments(item, start, end)) > 1 {
+			notes = append(notes, fmt.Sprintf("%s changes within the month; the value in force on the 1st (%s) is used.", strings.TrimSuffix(ver.Source, "."), start.Format("02-01-2006")))
+		}
+	}
+	r.MonthDays = end.Day()
+	for _, g := range set.Segments("threshold.eps_wage_ceiling", start, end) {
+		if g.Version.Amount == nil {
+			return Rates{}, nil, fmt.Errorf("%w: the EPF wage ceiling from %s", ErrNoRate, g.From.Format("02-01-2006"))
+		}
+		r.Ceiling = append(r.Ceiling, CeilingPart{Days: g.Days(), Ceiling: money.Paise(*g.Version.Amount)})
+	}
+	if len(r.Ceiling) > 1 {
+		notes = append(notes, "The EPF wage ceiling changes within the month: EPS and EDLI wages are worked out day by day (one ECR for the month).")
+	}
+	raw, err := q.CompanyAnswer(ctx, dbgen.CompanyAnswerParams{CompanyID: companyID, QuestionKey: "pf_wages_basis"})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		notes = append(notes, `Onboarding does not say whether PF is paid on full wages or up to the ceiling, so EPF wages are used as entered.`)
+	case err != nil:
+		return Rates{}, nil, err
+	default:
+		var basis string
+		if err := json.Unmarshal(raw, &basis); err != nil {
+			return Rates{}, nil, err
+		}
+		onCeiling := basis == "ceiling"
+		r.PFOnCeiling = &onCeiling
+	}
+	return r, notes, nil
 }

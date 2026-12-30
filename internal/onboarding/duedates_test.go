@@ -46,7 +46,7 @@ var dueCases = []struct {
 
 func TestSeededDueDates(t *testing.T) {
 	ctx := context.Background()
-	rules, err := loadDueRules(ctx, dbgen.New(dbtest.New(t)), time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC))
+	rules, err := loadDueRules(ctx, dbgen.New(dbtest.New(t)), 0, time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestAfterAGMNeedsTheAGMDate(t *testing.T) {
 func TestEveryFormHasADueDateRule(t *testing.T) {
 	ctx := context.Background()
 	q := dbgen.New(dbtest.New(t))
-	rules, err := loadDueRules(ctx, q, time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC))
+	rules, err := loadDueRules(ctx, q, 0, time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,9 +12,9 @@ import (
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
-	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 )
 
@@ -54,11 +54,11 @@ func (s *Service) Get(ctx context.Context, u auth.User, companyID int64, fy stri
 	if !ok {
 		return View{}, companies.ErrNotFound
 	}
-	return Build(ctx, q, companyID, fy, asOf)
+	return Build(ctx, q, u.FirmID, companyID, fy, asOf)
 }
 
 // Build is Get without the firm check, for reconciliation.
-func Build(ctx context.Context, q *dbgen.Queries, companyID int64, fyText string, asOf time.Time) (View, error) {
+func Build(ctx context.Context, q *dbgen.Queries, firmID, companyID int64, fyText string, asOf time.Time) (View, error) {
 	fy, err := tally.ParseFY(fyText)
 	if err != nil {
 		return View{}, err
@@ -76,23 +76,22 @@ func Build(ctx context.Context, q *dbgen.Queries, companyID int64, fyText string
 	for i := range months {
 		months[i] = fy.Start.AddDate(0, i, 0).Format("2006-01")
 	}
-	gstDue, err := dueDates(ctx, q, "GSTR3B")
+	set, err := compliance.Load(ctx, q, firmID, "")
 	if err != nil {
 		return View{}, err
 	}
-	tdsDue, err := dueDates(ctx, q, "TDS_CHALLAN")
+	gstDue, err := dueDates(ctx, q, set, "GSTR3B", months)
 	if err != nil {
 		return View{}, err
 	}
-	gstRate, err := rate(ctx, q, "gst_interest_late_payment")
+	tdsDue, err := dueDates(ctx, q, set, "TDS_CHALLAN", months)
 	if err != nil {
 		return View{}, err
 	}
-	tdsRate, err := rate(ctx, q, "tds_interest_late_payment")
-	if err != nil {
-		return View{}, err
-	}
-	v := View{FY: fy.String(), AsOf: asOf.Format("2006-01-02"), Notes: []string{}}
+	gstRate := rate(set, "rate.gst_interest_late_payment")
+	tdsRate := rate(set, "rate.tds_interest_late_payment")
+	v := View{FY: fy.String(), AsOf: asOf.Format("2006-01-02"), Notes: []string{
+		"Interest for tax not deducted on time (1% a month) is not worked out: the books do not show when tax was deductible."}}
 
 	// GST: each month's tax and credit from the books, set off; the cash left is due.
 	var liab, cred [12]Taxes
@@ -136,13 +135,7 @@ func Build(ctx context.Context, q *dbgen.Queries, companyID int64, fyText string
 			}
 		}
 	}
-	gstInterest := func(amount money.Paise, deducted, due, paid time.Time) money.Paise {
-		bp, ok := gstRate(due)
-		if !ok {
-			return 0
-		}
-		return DayRate(bp)(amount, deducted, due, paid)
-	}
+	gstInterest := DayRates(gstRate) // each day late at the rate in force that day
 	labels := []string{"Integrated tax", "Central tax", "State/UT tax", "Cess"}
 	for h, name := range []string{"igst", "cgst", "sgst", "cess"} {
 		if len(dues[h]) == 0 && len(paid[h]) == 0 {
@@ -177,13 +170,7 @@ func Build(ctx context.Context, q *dbgen.Queries, companyID int64, fyText string
 			}
 		}
 	}
-	tdsInterest := func(amount money.Paise, deducted, due, paid time.Time) money.Paise {
-		bp, ok := tdsRate(due)
-		if !ok {
-			return 0
-		}
-		return MonthRate(bp)(amount, deducted, due, paid)
-	}
+	tdsInterest := MonthRates(tdsRate) // each month or part at the rate in force on its first day
 	for _, n := range tdsNames {
 		v.Heads = append(v.Heads, Head{Tax: "TDS", Head: n, Label: "TDS: " + n,
 			Months: Ledger(months, tdsDues[n], tdsPaid[n], tdsDue, tdsInterest, asOf)})
@@ -194,59 +181,56 @@ func Build(ctx context.Context, q *dbgen.Queries, companyID int64, fyText string
 	return v, nil
 }
 
-// dueDates reads a form's monthly due-date rule and its extensions.
-func dueDates(ctx context.Context, q *dbgen.Queries, form string) (func(string) time.Time, error) {
-	raw, err := q.MonthAfterDueRule(ctx, form)
+// dueDates gives a form's monthly due dates (for monthly filers) for the year's months, from the
+// rule's parameters in force for each month and the form's extensions. A month without one is
+// an error: it is never guessed.
+func dueDates(ctx context.Context, q *dbgen.Queries, set *compliance.Set, form string, months []string) (func(string) time.Time, error) {
+	ruleID, err := q.MonthAfterDueRule(ctx, form)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("%w: the due date of %s", ErrNoRule, form)
 	}
 	if err != nil {
 		return nil, err
 	}
-	var p struct {
-		Day      int `json:"day"`
-		MarchDay int `json:"march_day"`
-	}
-	if err := json.Unmarshal(raw, &p); err != nil || p.Day == 0 {
-		return nil, fmt.Errorf("%w: the due date of %s", ErrNoRule, form)
-	}
 	ext, err := q.DueDateExtensions(ctx, form)
 	if err != nil {
 		return nil, err
 	}
-	extended := map[string]time.Time{}
+	dates := map[string]time.Time{}
 	for _, e := range ext {
-		extended[e.PeriodStart.Time.Format("2006-01")] = e.NewDueDate.Time
+		dates[e.PeriodStart.Time.Format("2006-01")] = e.NewDueDate.Time
 	}
-	return func(month string) time.Time {
-		if d, ok := extended[month]; ok {
-			return d
+	for _, month := range months {
+		if _, ok := dates[month]; ok {
+			continue
 		}
-		start, _ := time.Parse("2006-01", month)
+		start, err := time.Parse("2006-01", month)
+		if err != nil {
+			return nil, err
+		}
+		var p struct {
+			Day      int `json:"day"`
+			MarchDay int `json:"march_day"`
+		}
+		if v := set.On("due."+ruleID, start); v.Params == nil || json.Unmarshal(v.Params, &p) != nil || p.Day == 0 {
+			return nil, fmt.Errorf("%w: the due date of %s for %s", ErrNoRule, form, month)
+		}
 		day := p.Day
 		if start.Month() == time.March && p.MarchDay != 0 {
 			day = p.MarchDay
 		}
-		return start.AddDate(0, 1, day-1)
-	}, nil
-}
-
-// rate reads a tax rate's values; the function gives the one in force on a date.
-func rate(ctx context.Context, q *dbgen.Queries, key string) (func(time.Time) (int64, bool), error) {
-	rows, err := q.TaxRateValues(ctx, key)
-	if err != nil {
-		return nil, err
+		dates[month] = start.AddDate(0, 1, day-1)
 	}
-	return func(d time.Time) (int64, bool) {
-		for _, r := range rows {
-			if (!r.EffectiveFrom.Valid || !d.Before(r.EffectiveFrom.Time)) && (!r.EffectiveTo.Valid || !d.After(r.EffectiveTo.Time)) {
-				return r.Value.Int64, true
-			}
-		}
-		return 0, false
-	}, nil
+	return func(month string) time.Time { return dates[month] }, nil
 }
 
+// rate gives a rate's value in force on a date.
+func rate(set *compliance.Set, item string) Rate {
+	return func(d time.Time) (int64, bool) {
+		bp, _, ok := set.Amount(item, d)
+		return bp, ok
+	}
+}
 func monthIndex(start, d time.Time) int {
 	return (d.Year()*12 + int(d.Month())) - (start.Year()*12 + int(start.Month()))
 }

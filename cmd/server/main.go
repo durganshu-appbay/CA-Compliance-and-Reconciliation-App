@@ -28,6 +28,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/connector"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
@@ -253,6 +254,7 @@ func (p *program) Start(service.Service) error {
 		Onboarding: onboarding.NewService(pool),
 		Documents:  docs,
 		Portal:     portalSvc,
+		Compliance: compliance.NewService(pool),
 		Push:       push.NewService(pool, tallySvc, recon.NewService(pool)),
 		Payroll:    payroll.NewService(pool),
 		TDS:        tds.NewService(pool, p.cfg.FVUDir),

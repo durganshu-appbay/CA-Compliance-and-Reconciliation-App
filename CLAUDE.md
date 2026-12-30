@@ -64,7 +64,9 @@ Work on one step at a time. Don't start a later step, or build ahead for it, unl
    only exception. Do not add telemetry, crash reporting or CDN assets.
 5. **No client data in logs, test fixtures or commits.** Use invented companies.
 6. **Tax thresholds, rates and due dates are data, not code.** Store them in PostgreSQL with
-   effective dates. Never fill in one from memory: if it is not in the plan, ask.
+   effective dates. Never fill in one from memory: if it is not in the plan, ask. They are read only
+   through `internal/compliance` (the value in force on the date); firms change values on the Compliance
+   values page, rule logic only by migration.
 7. **Only the CA role approves forms and Tally pushes.** Enforce this on the server, not just in the UI.
 8. **Tally pushes need** CA approval, a preview, a reference tag, a log entry, and a re-pull to confirm.
 9. **The audit log is append-only.** Record user, time, old value and new value.
@@ -87,7 +89,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 Built so far: `cmd/server`, `cmd/tally-connector`, `internal/connector` (web-mode Tally relay), `internal/platform/{config,database,dbgen,auth,audit,money,llm}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
-`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/payroll` (ECR, ESIC), `internal/push` (Tally push), `internal/annual` (ITR-6 vs trial balance), `internal/onboarding` (questions), `internal/documents` (uploads),
+`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/payroll` (ECR, ESIC), `internal/push` (Tally push), `internal/compliance` (compliance values), `internal/annual` (ITR-6 vs trial balance), `internal/onboarding` (questions), `internal/documents` (uploads),
 `internal/portal` (portal downloads and the ITR read on upload), `internal/books` (books loader), `internal/forms/{gstr3b,prepare}`,
 `tools/e2eserver`, `tools/tallyrecord`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 
@@ -114,6 +116,7 @@ internal/tds/         Spec 2: Form 140 (old 26Q), FVU check, TDS rate check, For
 internal/payroll/     Spec 2: salary register template, EPF ECR and ESIC file
 internal/push/        Spec 2: push to Tally (CA approval, preview, tag, log, re-pull, re-run)
 internal/annual/       Spec 2: annual forms against the books (ITR-6 now)
+internal/compliance/   Compliance values: dated versions per firm, the one in force on a date (Settings page)
 internal/review/      Spec 3
 internal/reports/     Spec 4
 db/migrations/        goose migrations

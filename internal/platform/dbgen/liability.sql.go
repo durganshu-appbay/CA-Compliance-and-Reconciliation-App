@@ -41,47 +41,17 @@ func (q *Queries) DueDateExtensions(ctx context.Context, formCode string) ([]Due
 }
 
 const monthAfterDueRule = `-- name: MonthAfterDueRule :one
-SELECT params FROM due_date_rules
-WHERE form_code = $1 AND kind = 'month_after' AND gst_frequency IN ('', 'monthly') AND params IS NOT NULL
+SELECT id FROM due_date_rules
+WHERE form_code = $1 AND kind = 'month_after' AND gst_frequency IN ('', 'monthly')
 ORDER BY id
 LIMIT 1
 `
 
-// A form's monthly due-date rule (day N of the next month), for monthly filers.
-func (q *Queries) MonthAfterDueRule(ctx context.Context, formCode string) ([]byte, error) {
+// A form's monthly due-date rule (day N of the next month), for monthly filers; its parameters
+// are compliance values ('due.<id>').
+func (q *Queries) MonthAfterDueRule(ctx context.Context, formCode string) (string, error) {
 	row := q.db.QueryRow(ctx, monthAfterDueRule, formCode)
-	var params []byte
-	err := row.Scan(&params)
-	return params, err
-}
-
-const taxRateValues = `-- name: TaxRateValues :many
-SELECT value, effective_from, effective_to FROM tax_rates WHERE key = $1 AND value IS NOT NULL
-ORDER BY effective_from NULLS FIRST
-`
-
-type TaxRateValuesRow struct {
-	Value         pgtype.Int8
-	EffectiveFrom pgtype.Date
-	EffectiveTo   pgtype.Date
-}
-
-func (q *Queries) TaxRateValues(ctx context.Context, key string) ([]TaxRateValuesRow, error) {
-	rows, err := q.db.Query(ctx, taxRateValues, key)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TaxRateValuesRow
-	for rows.Next() {
-		var i TaxRateValuesRow
-		if err := rows.Scan(&i.Value, &i.EffectiveFrom, &i.EffectiveTo); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }

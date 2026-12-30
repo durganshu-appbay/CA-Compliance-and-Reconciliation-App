@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Building2, LogOut } from 'lucide-react'
+import { Building2, LogOut, SlidersHorizontal } from 'lucide-react'
 import { type ComponentType, useEffect } from 'react'
 import { type Role, type User, api, roleLabels } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Link, leave, matchRoute, navigate, stay, usePath, usePendingLeave } from '@/lib/router'
 import { CompaniesPage } from '@/pages/CompaniesPage'
 import { CompanyPage } from '@/pages/CompanyPage'
+import { ComplianceValuesPage } from '@/pages/ComplianceValuesPage'
 
 type NavItem = { label: string; href: string; icon: ComponentType<{ className?: string }>; roles: Role[] }
 
@@ -14,6 +15,7 @@ type NavItem = { label: string; href: string; icon: ComponentType<{ className?: 
 // The server still checks the role on every request; hiding a link is only a convenience.
 const nav: NavItem[] = [
   { label: 'Companies', href: '/companies', icon: Building2, roles: ['ca', 'manager', 'trainee', 'admin'] },
+  { label: 'Compliance values', href: '/settings/compliance-values', icon: SlidersHorizontal, roles: ['ca', 'manager', 'trainee', 'admin'] },
 ]
 
 export function Shell({ user }: { user: User }) {
@@ -84,6 +86,7 @@ export function Shell({ user }: { user: User }) {
       <main className="min-w-0 flex-1 overflow-y-auto">
         {route.page === 'companies' && <CompaniesPage onOpen={(c) => navigate(`/companies/${c.id}/details`)} />}
         {route.page === 'company' && <CompanyPage companyId={route.id} tab={route.tab} />}
+        {route.page === 'compliance-values' && <ComplianceValuesPage />}
         {route.page === 'not-found' && (
           <div className="p-6">
             <h1 className="text-[19px] font-semibold">Page not found</h1>

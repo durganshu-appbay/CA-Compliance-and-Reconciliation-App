@@ -10,9 +10,6 @@ SET section_code = EXCLUDED.section_code, chosen_by = EXCLUDED.chosen_by, chosen
 -- name: TDSSections :many
 SELECT code, section, nature FROM tds_sections ORDER BY code;
 
--- name: TDSSectionRates :many
-SELECT section_code, deductee, rate_bp, effective_from, effective_to FROM tds_section_rates;
-
 -- name: TDSChallans :many
 SELECT voucher_guid, bsr_code, challan_serial, interest_paise, fee_paise, others_paise FROM tds_challans WHERE company_id = $1;
 

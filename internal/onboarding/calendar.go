@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
+
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
@@ -60,8 +62,9 @@ type CalendarView struct {
 
 type dueRule struct {
 	id, form, kind, gstFreq, description string
-	params                               *dueParams
-	caChecked                            bool
+	params                               *dueParams // in force on the calendar's date
+	status                               compliance.Status
+	set                                  *compliance.Set
 }
 
 // Calendar lists the returns due in the financial year containing asOf for the forms that apply
@@ -82,7 +85,7 @@ func (s *Service) Calendar(ctx context.Context, u auth.User, companyID int64, as
 	if err != nil {
 		return CalendarView{}, err
 	}
-	rules, err := loadDueRules(ctx, q, asOf)
+	rules, err := loadDueRules(ctx, q, u.FirmID, asOf)
 	if err != nil {
 		return CalendarView{}, err
 	}
@@ -156,6 +159,30 @@ func (s *Service) Calendar(ctx context.Context, u auth.User, companyID int64, as
 					return CalendarView{}, err
 				}
 				for i, per := range pers {
+					// The parameters in force for this period (a change takes effect from a period).
+					p, status, err := r.on(per.start)
+					if err != nil {
+						return CalendarView{}, err
+					}
+					if p == nil {
+						continue
+					}
+					if p.NotQuarterEnd && per.start.Month()%3 == 0 {
+						continue // QRMP: the quarter's last month is paid with GSTR-3B
+					}
+					if p.StateDay {
+						code := sc.Gstin[:min(2, len(sc.Gstin))]
+						day := r.set.On("qrmp."+code, per.start)
+						if day.Amount == nil {
+							undecided(sc.Gstin, "Compliance values: the GSTR-3B QRMP day for state code "+code)
+							break
+						}
+						q := *p
+						q.Day, p = int(*day.Amount), &q
+						if day.Status != compliance.Confirmed {
+							status = compliance.NeedsCACheck
+						}
+					}
 					var agmDate *time.Time
 					if r.kind == KindAfterAGM {
 						// Only the AGM held after the period's year ended can be its AGM.
@@ -168,7 +195,7 @@ func (s *Service) Calendar(ctx context.Context, u auth.User, companyID int64, as
 						agmDate = agm
 					}
 					index := i % periodsPerYear(r, len(pers))
-					due, ok, err := dueDate(r.kind, *r.params, per, index, agmDate)
+					due, ok, err := dueDate(r.kind, *p, per, index, agmDate)
 					if err != nil {
 						return CalendarView{}, err
 					}
@@ -183,7 +210,7 @@ func (s *Service) Calendar(ctx context.Context, u auth.User, companyID int64, as
 					}
 					entry := CalendarEntry{FormCode: f.Code, Form: label, Scope: sc.Gstin, Period: per.label,
 						PeriodStart: per.start.Format(time.DateOnly), DueDate: due.Format(time.DateOnly), Extended: extended,
-						NeedsCACheck: !r.caChecked || f.NeedsCACheck}
+						NeedsCACheck: status != compliance.Confirmed || f.NeedsCACheck}
 					for _, fl := range filingRows {
 						if fl.FormCode == f.Code && fl.Scope == sc.Gstin && fl.PeriodStart.Time.Equal(per.start) {
 							entry.Status, entry.AckNo, entry.FiledOn = StatusFiled, fl.AckNo, fl.FiledOn.Time.Format(time.DateOnly)
@@ -239,8 +266,12 @@ func (s *Service) lastAGM(ctx context.Context, q *dbgen.Queries, companyID int64
 	return &d, nil
 }
 
-func loadDueRules(ctx context.Context, q *dbgen.Queries, asOf time.Time) ([]dueRule, error) {
+func loadDueRules(ctx context.Context, q *dbgen.Queries, firmID int64, asOf time.Time) ([]dueRule, error) {
 	rows, err := q.ListDueDateRules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	set, err := compliance.Load(ctx, q, firmID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -249,14 +280,23 @@ func loadDueRules(ctx context.Context, q *dbgen.Queries, asOf time.Time) ([]dueR
 		if !inForce(r.EffectiveFrom, r.EffectiveTo, asOf) {
 			continue
 		}
-		p, err := parseDueParams(r.Params)
-		if err != nil {
-			return nil, errors.New("due-date rule " + r.ID + ": " + err.Error())
+		rule := dueRule{id: r.ID, form: r.FormCode, kind: r.Kind, gstFreq: r.GstFrequency, description: r.Description, set: set}
+		if rule.params, rule.status, err = rule.on(asOf); err != nil {
+			return nil, err
 		}
-		out = append(out, dueRule{id: r.ID, form: r.FormCode, kind: r.Kind, gstFreq: r.GstFrequency,
-			description: r.Description, params: p, caChecked: r.CaChecked})
+		out = append(out, rule)
 	}
 	return out, nil
+}
+
+// on is the rule's parameters in force on a date (nil when not entered), and their status.
+func (r dueRule) on(d time.Time) (*dueParams, compliance.Status, error) {
+	v := r.set.On("due."+r.id, d)
+	p, err := parseDueParams(v.Params)
+	if err != nil {
+		return nil, v.Status, errors.New("due-date rule " + r.id + ": " + err.Error())
+	}
+	return p, v.Status, nil
 }
 
 // Filing records a form as filed for one period. Scope is the GSTIN for GST forms, "" otherwise.

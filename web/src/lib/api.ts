@@ -245,6 +245,7 @@ export type RunWithFindings = {
   ranAt: string
   ranBy: string
   findings: Finding[]
+  recalc: string[] // compliance values changed since the run
 }
 
 export type RunResult = { runId: number; differences: number; notes: number; new: number; open: number; reopened: number; closed: number }
@@ -317,7 +318,7 @@ export type PreparedField = {
   sources: { ref: string; voucherId?: number; paise: number }[]
   enteredBy?: string
 }
-export type PreparedDetail = PreparedSummary & { notes: string[]; fields: PreparedField[] }
+export type PreparedDetail = PreparedSummary & { notes: string[]; recalc: string[]; fields: PreparedField[] }
 
 // The liability ledger (plan 2.6 step 4). Amounts are whole paise.
 export type LiabilityMonth = {
@@ -378,7 +379,7 @@ export type TdsSettings = {
   fvu: boolean
 }
 export type TdsLine = { voucher: string; date: string; party: string; pan: string; ledger: string; section: string; amountPaise: number; taxPaise: number; challan: string }
-export type TdsStatement = { fy: string; quarter: string; problems: string[]; lines: TdsLine[]; unpaid: TdsLine[]; ready: boolean }
+export type TdsStatement = { fy: string; quarter: string; problems: string[]; notes: string[]; lines: TdsLine[]; unpaid: TdsLine[]; ready: boolean }
 export type FvuResult = { valid: boolean; errors: string[] | null; note: string }
 
 // Payroll returns (plan 2.3). ECR amounts are whole rupees; ESIC amounts are paise.
@@ -430,6 +431,47 @@ export type PushResult = {
   findingClosed: boolean
 }
 
+
+// Compliance values (Settings). amount is paise, a count, basis points or a day, by unit.
+export type ComplianceUnit = 'paise' | 'count' | 'bp' | 'bp_per_month' | 'bp_per_year' | 'due_rule' | 'day_of_month' | 'date'
+export type ComplianceStatus = 'confirmed' | 'needs_ca_check' | 'not_entered'
+export type ComplianceVersion = {
+  id: number
+  item: string
+  firmOwn: boolean
+  amount: number | null
+  params?: Record<string, unknown>
+  from: string
+  to: string
+  source: string
+  note: string
+  addedBy: string
+  addedAt: string
+  confirmedBy: string
+  confirmedAt: string | null
+  status: ComplianceStatus
+}
+export type ComplianceItem = {
+  id: string
+  group: 'due_date' | 'threshold' | 'interest' | 'tds_rate' | 'payroll' | 'qrmp' | 'form_numbers'
+  description: string
+  unit: ComplianceUnit
+  affects: string[]
+  current: ComplianceVersion
+  history: ComplianceVersion[]
+}
+export type ComplianceProposal = {
+  item: string
+  amount?: number
+  params?: Record<string, unknown>
+  date?: string
+  from: string
+  to: string
+  source: string
+  note: string
+}
+export type Affected = { id: number; companyId: number; company: string; what: string; gstin: string; period: string }
+export type ComplianceImpact = { preparedForms: Affected[]; runs: Affected[]; views: string[] }
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -455,6 +497,11 @@ export const api = {
   removeDocumentFile: (id: number, fileId: number) => request<void>('DELETE', `/companies/${id}/document-files/${fileId}`),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
+  complianceValues: () => request<ComplianceItem[]>('GET', '/compliance-values'),
+  complianceImpact: (p: ComplianceProposal) => request<ComplianceImpact>('POST', '/compliance-values/impact', p),
+  proposeComplianceValue: (p: ComplianceProposal) =>
+    request<{ id: number; impact: ComplianceImpact }>('POST', '/compliance-values', p),
+  confirmComplianceValue: (valueId: number) => request<void>('POST', `/compliance-values/${valueId}/confirm`),
   tallyStatus: (id: number) => request<TallyStatus>('GET', `/companies/${id}/tally`),
   tallyCompanies: (id: number) => request<OpenTallyCompany[]>('GET', `/companies/${id}/tally/companies`),
   tallyLink: (id: number, guid: string) => request<TallyLink>('POST', `/companies/${id}/tally/link`, { guid }),

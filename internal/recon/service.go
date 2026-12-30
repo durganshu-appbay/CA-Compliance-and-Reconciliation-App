@@ -15,6 +15,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/annual"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/gstr1"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
@@ -121,15 +122,15 @@ func (s *Service) Run(ctx context.Context, u auth.User, companyID int64, pair, g
 	case "gstr3b":
 		findings, err = s.gstr3b(ctx, q, companyID, gstin, period, &r)
 	case "liability":
-		findings, err = shortfalls(ctx, q, companyID, start)
+		findings, err = shortfalls(ctx, q, u.FirmID, companyID, start)
 	case "tds_rates":
-		findings, err = fromTDS(tds.RateIssues(ctx, q, companyID, start))
+		findings, err = fromTDS(tds.RateIssues(ctx, q, u.FirmID, companyID, start))
 	case "form168":
 		findings, err = fromTDS(tds.Form168Issues(ctx, q, companyID, tally.FYOf(start).String(), similarity(ctx, q)))
 	case "itr6":
 		findings, err = fromAnnual(annual.ITRIssues(ctx, q, u.FirmID, companyID, tally.FYOf(start).String()))
 	default:
-		findings, err = s.prepared(ctx, q, companyID, form, gstin, period, &r)
+		findings, err = s.prepared(ctx, q, u.FirmID, companyID, form, gstin, period, &r)
 	}
 	if err != nil {
 		return RunResult{}, err
@@ -250,7 +251,7 @@ func (s *Service) gstr3b(ctx context.Context, q *dbgen.Queries, companyID int64,
 	return CompareGSTR3B(prepared, filed), nil
 }
 
-func (s *Service) prepared(ctx context.Context, q *dbgen.Queries, companyID int64, form, gstin, period string, r *refs) ([]Finding, error) {
+func (s *Service) prepared(ctx context.Context, q *dbgen.Queries, firmID, companyID int64, form, gstin, period string, r *refs) ([]Finding, error) {
 	formID, err := q.CurrentPreparedForm(ctx, dbgen.CurrentPreparedFormParams{CompanyID: companyID, Form: form, Gstin: gstin, Period: period})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNoPrepared
@@ -263,7 +264,7 @@ func (s *Service) prepared(ctx context.Context, q *dbgen.Queries, companyID int6
 	if err != nil {
 		return nil, err
 	}
-	now, _, _, err := prepare.Build(ctx, q, companyID, form, gstin, period)
+	now, _, _, err := prepare.Build(ctx, q, firmID, companyID, form, gstin, period)
 	if err != nil {
 		return nil, err
 	}
@@ -321,8 +322,8 @@ const KindShortfall = "liability_shortfall"
 
 // shortfalls reads the liability ledger: each tax whose month's due was not all paid by the due
 // date is a finding.
-func shortfalls(ctx context.Context, q *dbgen.Queries, companyID int64, month time.Time) ([]Finding, error) {
-	v, err := liability.Build(ctx, q, companyID, tally.FYOf(month).String(), time.Now())
+func shortfalls(ctx context.Context, q *dbgen.Queries, firmID, companyID int64, month time.Time) ([]Finding, error) {
+	v, err := liability.Build(ctx, q, firmID, companyID, tally.FYOf(month).String(), time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -501,6 +502,7 @@ type StoredFinding struct {
 type RunWithFindings struct {
 	Run
 	Findings []StoredFinding `json:"findings"`
+	Recalc   []string        `json:"recalc"` // values changed since the run: run it again
 }
 
 // RunSummary is the latest run of a pair, GSTIN and month.
@@ -550,6 +552,9 @@ func (s *Service) Latest(ctx context.Context, u auth.User, companyID int64, pair
 		return RunWithFindings{}, err
 	}
 	out := RunWithFindings{Run: run, Findings: make([]StoredFinding, len(rows))}
+	if out.Recalc, err = compliance.RecalcReasons(ctx, q, u.FirmID, "recon_run", run.ID); err != nil {
+		return RunWithFindings{}, err
+	}
 	for i, f := range rows {
 		out.Findings[i] = StoredFinding{ID: f.ID, Kind: f.Kind, Field: f.Field, Key: f.MatchKey,
 			BooksPaise: fromPgInt(f.BooksPaise), FiledPaise: fromPgInt(f.FiledPaise),

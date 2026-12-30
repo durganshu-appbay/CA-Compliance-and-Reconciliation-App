@@ -301,6 +301,13 @@ function Statement({ companyId, fy, fvu }: { companyId: number; fy: string; fvu:
             </ul>
           </div>
         )}
+        {st.data && st.data.notes.length > 0 && (
+          <ul className="list-disc pl-5 text-muted-foreground">
+            {st.data.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        )}
         {st.data && st.data.lines.length > 0 && (
           <Table>
             <TableHeader>

@@ -7,8 +7,6 @@ package dbgen
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const listApplicabilityRules = `-- name: ListApplicabilityRules :many
@@ -63,46 +61,6 @@ func (q *Queries) ListForms(ctx context.Context) ([]Form, error) {
 			&i.Authority,
 			&i.NumberNew,
 			&i.NumberOld,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listThresholds = `-- name: ListThresholds :many
-SELECT key, description, value, effective_from, effective_to, ca_checked FROM thresholds
-`
-
-type ListThresholdsRow struct {
-	Key           string
-	Description   string
-	Value         pgtype.Int8
-	EffectiveFrom pgtype.Date
-	EffectiveTo   pgtype.Date
-	CaChecked     bool
-}
-
-func (q *Queries) ListThresholds(ctx context.Context) ([]ListThresholdsRow, error) {
-	rows, err := q.db.Query(ctx, listThresholds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListThresholdsRow
-	for rows.Next() {
-		var i ListThresholdsRow
-		if err := rows.Scan(
-			&i.Key,
-			&i.Description,
-			&i.Value,
-			&i.EffectiveFrom,
-			&i.EffectiveTo,
-			&i.CaChecked,
 		); err != nil {
 			return nil, err
 		}
