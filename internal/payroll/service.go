@@ -15,6 +15,7 @@ import (
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
@@ -29,7 +30,10 @@ var (
 
 var monthRe = regexp.MustCompile(`^[0-9]{4}-(0[1-9]|1[0-2])$`)
 
-type Service struct{ pool *pgxpool.Pool }
+type Service struct {
+	pool *pgxpool.Pool
+	docs *documents.Service // the uploaded ESIC template; nil: the app's own layout
+}
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
@@ -117,8 +121,19 @@ func (s *Service) ESICFile(ctx context.Context, u auth.User, companyID int64, pe
 	if err != nil {
 		return nil, err
 	}
+	// With an uploaded template, a copy of it is filled, once its columns are confirmed.
+	v, t, data, err := s.template(ctx, u, companyID)
+	if err != nil {
+		return nil, err
+	}
+	if v.FileName != "" && v.Confirmed == nil {
+		return nil, ErrMatchESIC
+	}
 	if err := s.audit(ctx, u, companyID, period, "esic", len(m.ESIC)); err != nil {
 		return nil, err
+	}
+	if v.FileName != "" {
+		return FillTemplate(data, t, v.Confirmed, m.ESIC)
 	}
 	return ESICWorkbook(m.ESIC)
 }

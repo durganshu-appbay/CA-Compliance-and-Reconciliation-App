@@ -132,3 +132,15 @@ func mustRead(t *testing.T, path string) []byte {
 	}
 	return data
 }
+
+func TestBlankHasEveryCellLabelled(t *testing.T) {
+	cells := Blank()
+	if len(cells) < 60 {
+		t.Fatalf("%d cells", len(cells))
+	}
+	for _, c := range cells {
+		if c.Label == "" || c.Paise != nil {
+			t.Errorf("cell %s %s %s: label %q, paise %v", c.Table, c.Row, c.Column, c.Label, c.Paise)
+		}
+	}
+}

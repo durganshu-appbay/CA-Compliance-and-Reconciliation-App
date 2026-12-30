@@ -119,3 +119,17 @@ func TestCeilingChangeInTheMiddleOfTheMonth(t *testing.T) {
 		}
 	}
 }
+
+// EPFO's ECR 2.0 rules: no wages means NCP days equal to the days of the month.
+func TestNoWagesNeedAllDaysAsNCP(t *testing.T) {
+	r := rates
+	emp := []Employee{{Code: "E2", Name: "On Leave Test", UAN: "100000000010", NCPDays: 12}}
+	got := Prepare(emp, r)
+	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], "NCP days must be the days of the month (30)") {
+		t.Errorf("problems: %q", got.Problems)
+	}
+	emp[0].NCPDays = 30
+	if got := Prepare(emp, r); len(got.Problems) != 0 {
+		t.Errorf("all days NCP: %q", got.Problems)
+	}
+}

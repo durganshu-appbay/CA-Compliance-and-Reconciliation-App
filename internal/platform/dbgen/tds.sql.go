@@ -74,6 +74,39 @@ func (q *Queries) CompanyGSTINs(ctx context.Context, companyID int64) ([]string,
 	return items, nil
 }
 
+const currentCSIFile = `-- name: CurrentCSIFile :one
+SELECT d.id, d.original_name, d.uploaded_at, u.name AS uploaded_by_name
+FROM company_documents d JOIN users u ON u.id = d.uploaded_by
+WHERE d.company_id = $1 AND d.firm_id = $2 AND d.document_code = 'TDS_CSI' AND d.period = $3 AND d.removed_at IS NULL
+ORDER BY d.id DESC LIMIT 1
+`
+
+type CurrentCSIFileParams struct {
+	CompanyID int64
+	FirmID    int64
+	Period    pgtype.Text
+}
+
+type CurrentCSIFileRow struct {
+	ID             int64
+	OriginalName   string
+	UploadedAt     pgtype.Timestamptz
+	UploadedByName string
+}
+
+// The quarter's current challan file (.csi); period is the quarter's first month.
+func (q *Queries) CurrentCSIFile(ctx context.Context, arg CurrentCSIFileParams) (CurrentCSIFileRow, error) {
+	row := q.db.QueryRow(ctx, currentCSIFile, arg.CompanyID, arg.FirmID, arg.Period)
+	var i CurrentCSIFileRow
+	err := row.Scan(
+		&i.ID,
+		&i.OriginalName,
+		&i.UploadedAt,
+		&i.UploadedByName,
+	)
+	return i, err
+}
+
 const currentForm168Read = `-- name: CurrentForm168Read :one
 SELECT r.id FROM portal_reads r
 JOIN company_documents d ON d.id = r.document_id

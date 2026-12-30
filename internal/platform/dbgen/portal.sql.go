@@ -60,6 +60,29 @@ func (q *Queries) CreateFiledReturnFromDocument(ctx context.Context, arg CreateF
 	return id, err
 }
 
+const createGSTR3BCheck = `-- name: CreateGSTR3BCheck :one
+INSERT INTO gstr3b_checks (firm_id, read_id, gstin, checked_by) VALUES ($1, $2, $3, $4) RETURNING id
+`
+
+type CreateGSTR3BCheckParams struct {
+	FirmID    int64
+	ReadID    int64
+	Gstin     string
+	CheckedBy int64
+}
+
+func (q *Queries) CreateGSTR3BCheck(ctx context.Context, arg CreateGSTR3BCheckParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createGSTR3BCheck,
+		arg.FirmID,
+		arg.ReadID,
+		arg.Gstin,
+		arg.CheckedBy,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createPortalRead = `-- name: CreatePortalRead :one
 INSERT INTO portal_reads (firm_id, company_id, document_id, kind, gstin, pan, period, summary, read_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -157,6 +180,74 @@ func (q *Queries) CurrentPortalReads(ctx context.Context, arg CurrentPortalReads
 	return items, nil
 }
 
+const gSTR3BCheckedValues = `-- name: GSTR3BCheckedValues :many
+SELECT tbl, row_key, col, place, label, paise, origin FROM gstr3b_checked_values WHERE check_id = $1
+`
+
+type GSTR3BCheckedValuesRow struct {
+	Tbl    string
+	RowKey string
+	Col    string
+	Place  string
+	Label  string
+	Paise  pgtype.Int8
+	Origin string
+}
+
+func (q *Queries) GSTR3BCheckedValues(ctx context.Context, checkID int64) ([]GSTR3BCheckedValuesRow, error) {
+	rows, err := q.db.Query(ctx, gSTR3BCheckedValues, checkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GSTR3BCheckedValuesRow
+	for rows.Next() {
+		var i GSTR3BCheckedValuesRow
+		if err := rows.Scan(
+			&i.Tbl,
+			&i.RowKey,
+			&i.Col,
+			&i.Place,
+			&i.Label,
+			&i.Paise,
+			&i.Origin,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const gSTR3BReadOfCompany = `-- name: GSTR3BReadOfCompany :one
+SELECT r.id, r.gstin, r.period FROM portal_reads r
+JOIN company_documents d ON d.id = r.document_id
+WHERE r.id = $1 AND r.company_id = $2 AND r.firm_id = $3 AND r.kind = 'gstr3b' AND d.removed_at IS NULL
+`
+
+type GSTR3BReadOfCompanyParams struct {
+	ID        int64
+	CompanyID int64
+	FirmID    int64
+}
+
+type GSTR3BReadOfCompanyRow struct {
+	ID     int64
+	Gstin  string
+	Period string
+}
+
+// A current filed-GSTR-3B read of the company, for checking its figures.
+func (q *Queries) GSTR3BReadOfCompany(ctx context.Context, arg GSTR3BReadOfCompanyParams) (GSTR3BReadOfCompanyRow, error) {
+	row := q.db.QueryRow(ctx, gSTR3BReadOfCompany, arg.ID, arg.CompanyID, arg.FirmID)
+	var i GSTR3BReadOfCompanyRow
+	err := row.Scan(&i.ID, &i.Gstin, &i.Period)
+	return i, err
+}
+
 type InsertGSTR2BDocumentsParams struct {
 	FirmID         int64
 	ReadID         int64
@@ -198,6 +289,17 @@ type InsertGSTR2BSummaryParams struct {
 	CessPaise int64
 }
 
+type InsertGSTR3BCheckedValuesParams struct {
+	CheckID int64
+	Tbl     string
+	RowKey  string
+	Col     string
+	Place   string
+	Label   string
+	Paise   pgtype.Int8
+	Origin  string
+}
+
 type InsertGSTR3BValuesParams struct {
 	FirmID int64
 	ReadID int64
@@ -223,4 +325,30 @@ type InsertTDSEntriesParams struct {
 	AmountPaise     int64
 	TaxPaise        int64
 	DepositedPaise  int64
+}
+
+const latestGSTR3BCheck = `-- name: LatestGSTR3BCheck :one
+SELECT c.id, c.gstin, c.checked_at, u.name AS checked_by_name
+FROM gstr3b_checks c JOIN users u ON u.id = c.checked_by
+WHERE c.read_id = $1
+ORDER BY c.id DESC LIMIT 1
+`
+
+type LatestGSTR3BCheckRow struct {
+	ID            int64
+	Gstin         string
+	CheckedAt     pgtype.Timestamptz
+	CheckedByName string
+}
+
+func (q *Queries) LatestGSTR3BCheck(ctx context.Context, readID int64) (LatestGSTR3BCheckRow, error) {
+	row := q.db.QueryRow(ctx, latestGSTR3BCheck, readID)
+	var i LatestGSTR3BCheckRow
+	err := row.Scan(
+		&i.ID,
+		&i.Gstin,
+		&i.CheckedAt,
+		&i.CheckedByName,
+	)
+	return i, err
 }

@@ -35,6 +35,7 @@ var (
 	ErrNoFiledReturn    = errors.New("recon: no filed GSTR-1 has been uploaded for this GSTIN and month")
 	ErrNoGSTR2B         = errors.New("recon: no GSTR-2B has been uploaded for this GSTIN and month")
 	ErrNoFiledGSTR3B    = errors.New("recon: no filed GSTR-3B has been uploaded for this GSTIN and month")
+	ErrGSTR3BNotChecked = errors.New("recon: check the figures read from the filed GSTR-3B first (Portal data tab)")
 	ErrNoPrepared       = errors.New("recon: the form has not been prepared for this GSTIN and month; prepare it on the Returns tab")
 	ErrNoBooks          = errors.New("recon: this month's financial year has not been synced from Tally; sync it on the Books tab first")
 	ErrNoRun            = errors.New("recon: no reconciliation has been run for this company")
@@ -225,19 +226,44 @@ func (s *Service) gstr3b(ctx context.Context, q *dbgen.Queries, companyID int64,
 	if err != nil {
 		return nil, err
 	}
-	readID, err := q.CurrentPortalRead(ctx, dbgen.CurrentPortalReadParams{CompanyID: companyID, Kind: "gstr3b", Gstin: gstin, Period: period})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNoFiledGSTR3B
-	}
+	// The newest current filed GSTR-3B of the GSTIN, and the person's newest check of its figures:
+	// only checked figures are used. A read whose layout was not recognised has no GSTIN until
+	// its check says which.
+	reads, err := q.CurrentGSTR3BReads(ctx, dbgen.CurrentGSTR3BReadsParams{CompanyID: companyID, Period: period})
 	if err != nil {
 		return nil, err
+	}
+	var readID, checkID int64
+	unchecked := false
+	for _, rd := range reads {
+		c, err := q.LatestGSTR3BCheck(ctx, rd.ID)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			if rd.Gstin == gstin {
+				return nil, ErrGSTR3BNotChecked // the newest return of the GSTIN is not checked yet
+			}
+			unchecked = unchecked || rd.Gstin == ""
+			continue
+		case err != nil:
+			return nil, err
+		}
+		if c.Gstin == gstin {
+			readID, checkID = rd.ID, c.ID
+			break
+		}
+	}
+	switch {
+	case checkID == 0 && unchecked:
+		return nil, ErrGSTR3BNotChecked
+	case checkID == 0:
+		return nil, ErrNoFiledGSTR3B
 	}
 	r.preparedForm, r.portalRead = formID, readID
 	prepared, _, err := storedFields(ctx, q, formID)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.GSTR3BFiledValues(ctx, readID)
+	rows, err := q.GSTR3BCheckedValues(ctx, checkID)
 	if err != nil {
 		return nil, err
 	}

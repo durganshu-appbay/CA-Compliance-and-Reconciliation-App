@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -85,7 +86,8 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, f d
 	case f.Code == "GST_FILED" && f.Type == "application/pdf":
 		r, err := gstr3b.ReadPDF(ctx, data)
 		if errors.Is(err, gstr3b.ErrNotGSTR3B) {
-			return nil, refuse("This PDF was not read as a filed GSTR-3B: %s.", detail(err, gstr3b.ErrNotGSTR3B))
+			// Kept with blank figures, for a person to type in beside the PDF (Portal data tab).
+			return gstr3bReading{base, gstr3b.Return{Period: f.Period, Values: gstr3b.Blank()}, detail(err, gstr3b.ErrNotGSTR3B)}, nil
 		}
 		if err != nil {
 			return nil, err
@@ -93,7 +95,7 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, f d
 		if r.Period != f.Period {
 			return nil, refuse("This GSTR-3B is for %s, not %s.", month(r.Period), month(f.Period))
 		}
-		return gstr3bReading{base, r}, nil
+		return gstr3bReading{base, r, ""}, nil
 	case f.Code == "FORM168_AIS" && f.Type == "text/plain":
 		st, err := form26as.Parse(data)
 		if err != nil {
@@ -121,6 +123,24 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, f d
 			return nil, refuse("This ITR is for the financial year %s (AY %s), not %s.", r.FY, r.AssessmentYear, f.Period)
 		}
 		return itrReading{base, r}, nil
+	case f.Code == "ESIC_TEMPLATE":
+		t, err := payroll.ReadTemplate(data)
+		if err != nil {
+			return nil, refuse("This is not the ESIC monthly contribution template: %s.", detail(err, payroll.ErrNotTemplate))
+		}
+		if !slices.Contains(t.Suggest(), "ip") {
+			return nil, refuse("This is not the ESIC monthly contribution template: no column for the IP number was found.")
+		}
+		return nil, nil // stored as it is; a copy is filled each month
+	case f.Code == "TDS_CSI":
+		co, err := dbgen.New(s.pool).CompanyForTDS(ctx, dbgen.CompanyForTDSParams{ID: companyID, FirmID: u.FirmID})
+		if err != nil {
+			return nil, err
+		}
+		if msg := CSITANProblem(f.Name, data, co.Tan); msg != "" {
+			return nil, refuse("%s", msg)
+		}
+		return nil, nil // stored as it is, for FVU
 	case f.Code == "GSTR2B" || f.Code == "GST_FILED" || f.Code == "FORM168_AIS" || f.Code == "ITR_FILED" || f.Code == "ANNUAL_FILED":
 		return notRead{base, whyNotRead(f)}, nil
 	}
@@ -300,13 +320,16 @@ func (g gstr1Reading) Save(ctx context.Context, tx pgx.Tx, fileID int64) error {
 
 type gstr3bReading struct {
 	reading
-	r gstr3b.Return
+	r          gstr3b.Return
+	notReadWhy string // the layout was not recognised: why; the figures are typed in
 }
 
 func (g gstr3bReading) Save(ctx context.Context, tx pgx.Tx, fileID int64) error {
 	q := dbgen.New(tx)
-	if err := g.checkGSTIN(ctx, q, g.r.GSTIN); err != nil {
-		return err
+	if g.notReadWhy == "" {
+		if err := g.checkGSTIN(ctx, q, g.r.GSTIN); err != nil {
+			return err
+		}
 	}
 	type cell struct {
 		Table  string `json:"table"`
@@ -325,7 +348,7 @@ func (g gstr3bReading) Save(ctx context.Context, tx pgx.Tx, fileID int64) error 
 		}
 	}
 	id, err := g.save(ctx, q, tx, fileID, KindGSTR3B, g.r.GSTIN, "", map[string]any{
-		"cells": cells, "blanks": g.r.Blanks(), "notFound": nonNil(g.r.NotFound)})
+		"cells": cells, "blanks": g.r.Blanks(), "notFound": nonNil(g.r.NotFound), "notRecognised": g.notReadWhy})
 	if err != nil {
 		return err
 	}
@@ -448,6 +471,7 @@ type Read struct {
 	Summary    json.RawMessage `json:"summary"`
 	ReadBy     string          `json:"readBy"`
 	ReadAt     time.Time       `json:"readAt"`
+	Check      *GSTR3BCheck    `json:"check,omitempty"` // filed GSTR-3B: the newest check of its figures
 }
 
 // List returns what was read from the company's current files, newest period first.
@@ -468,6 +492,11 @@ func (s *Service) List(ctx context.Context, u auth.User, companyID int64) ([]Rea
 	for i, r := range rows {
 		out[i] = Read{ID: r.ID, DocumentID: r.DocumentID, Code: r.DocumentCode, FileName: r.OriginalName, Kind: r.Kind,
 			GSTIN: r.Gstin, PAN: r.Pan, Period: r.Period, Summary: r.Summary, ReadBy: r.ReadByName, ReadAt: r.ReadAt.Time}
+		if r.Kind == KindGSTR3B {
+			if out[i].Check, err = latestCheck(ctx, q, r.ID); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
 }

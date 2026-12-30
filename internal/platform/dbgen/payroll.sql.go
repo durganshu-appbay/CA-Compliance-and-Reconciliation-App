@@ -11,6 +11,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addSubmissionResult = `-- name: AddSubmissionResult :one
+INSERT INTO portal_submission_results (firm_id, company_id, kind, period, result, note, recorded_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id
+`
+
+type AddSubmissionResultParams struct {
+	FirmID     int64
+	CompanyID  int64
+	Kind       string
+	Period     string
+	Result     string
+	Note       string
+	RecordedBy int64
+}
+
+func (q *Queries) AddSubmissionResult(ctx context.Context, arg AddSubmissionResultParams) (int64, error) {
+	row := q.db.QueryRow(ctx, addSubmissionResult,
+		arg.FirmID,
+		arg.CompanyID,
+		arg.Kind,
+		arg.Period,
+		arg.Result,
+		arg.Note,
+		arg.RecordedBy,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const companyAnswer = `-- name: CompanyAnswer :one
 SELECT value FROM company_answers WHERE company_id = $1 AND question_key = $2
 `
@@ -25,6 +55,32 @@ func (q *Queries) CompanyAnswer(ctx context.Context, arg CompanyAnswerParams) ([
 	var value []byte
 	err := row.Scan(&value)
 	return value, err
+}
+
+const currentCompanyDocument = `-- name: CurrentCompanyDocument :one
+SELECT d.id, d.original_name, d.uploaded_at FROM company_documents d
+WHERE d.company_id = $1 AND d.firm_id = $2 AND d.document_code = $3 AND d.removed_at IS NULL
+ORDER BY d.id DESC LIMIT 1
+`
+
+type CurrentCompanyDocumentParams struct {
+	CompanyID    int64
+	FirmID       int64
+	DocumentCode string
+}
+
+type CurrentCompanyDocumentRow struct {
+	ID           int64
+	OriginalName string
+	UploadedAt   pgtype.Timestamptz
+}
+
+// The newest current file of a document that has no period.
+func (q *Queries) CurrentCompanyDocument(ctx context.Context, arg CurrentCompanyDocumentParams) (CurrentCompanyDocumentRow, error) {
+	row := q.db.QueryRow(ctx, currentCompanyDocument, arg.CompanyID, arg.FirmID, arg.DocumentCode)
+	var i CurrentCompanyDocumentRow
+	err := row.Scan(&i.ID, &i.OriginalName, &i.UploadedAt)
+	return i, err
 }
 
 const currentSalaryRegister = `-- name: CurrentSalaryRegister :one
@@ -69,6 +125,31 @@ type InsertSalaryRowsParams struct {
 	EsicReason     string
 }
 
+const latestESICMapping = `-- name: LatestESICMapping :one
+SELECT m.fields, m.confirmed_at, u.name AS confirmed_by_name
+FROM esic_template_mappings m JOIN users u ON u.id = m.confirmed_by
+WHERE m.company_id = $1 AND m.fingerprint = $2
+ORDER BY m.id DESC LIMIT 1
+`
+
+type LatestESICMappingParams struct {
+	CompanyID   int64
+	Fingerprint string
+}
+
+type LatestESICMappingRow struct {
+	Fields          []byte
+	ConfirmedAt     pgtype.Timestamptz
+	ConfirmedByName string
+}
+
+func (q *Queries) LatestESICMapping(ctx context.Context, arg LatestESICMappingParams) (LatestESICMappingRow, error) {
+	row := q.db.QueryRow(ctx, latestESICMapping, arg.CompanyID, arg.Fingerprint)
+	var i LatestESICMappingRow
+	err := row.Scan(&i.Fields, &i.ConfirmedAt, &i.ConfirmedByName)
+	return i, err
+}
+
 const salaryRows = `-- name: SalaryRows :many
 SELECT employee_code, name, uan, esic_ip, gross_paise, epf_wages_paise, days_paid, ncp_days, eps_member,
        last_working_day, esic_reason
@@ -110,6 +191,83 @@ func (q *Queries) SalaryRows(ctx context.Context, readID int64) ([]SalaryRowsRow
 			&i.EpsMember,
 			&i.LastWorkingDay,
 			&i.EsicReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saveESICMapping = `-- name: SaveESICMapping :exec
+INSERT INTO esic_template_mappings (firm_id, company_id, fingerprint, headers, fields, confirmed_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type SaveESICMappingParams struct {
+	FirmID      int64
+	CompanyID   int64
+	Fingerprint string
+	Headers     []byte
+	Fields      []byte
+	ConfirmedBy int64
+}
+
+func (q *Queries) SaveESICMapping(ctx context.Context, arg SaveESICMappingParams) error {
+	_, err := q.db.Exec(ctx, saveESICMapping,
+		arg.FirmID,
+		arg.CompanyID,
+		arg.Fingerprint,
+		arg.Headers,
+		arg.Fields,
+		arg.ConfirmedBy,
+	)
+	return err
+}
+
+const submissionResults = `-- name: SubmissionResults :many
+SELECT s.id, s.kind, s.period, s.result, s.note, s.recorded_at, u.name AS recorded_by_name
+FROM portal_submission_results s JOIN users u ON u.id = s.recorded_by
+WHERE s.company_id = $1 AND s.firm_id = $2
+ORDER BY s.id DESC LIMIT 200
+`
+
+type SubmissionResultsParams struct {
+	CompanyID int64
+	FirmID    int64
+}
+
+type SubmissionResultsRow struct {
+	ID             int64
+	Kind           string
+	Period         string
+	Result         string
+	Note           string
+	RecordedAt     pgtype.Timestamptz
+	RecordedByName string
+}
+
+// What the portals said about the company's files, newest first.
+func (q *Queries) SubmissionResults(ctx context.Context, arg SubmissionResultsParams) ([]SubmissionResultsRow, error) {
+	rows, err := q.db.Query(ctx, submissionResults, arg.CompanyID, arg.FirmID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SubmissionResultsRow
+	for rows.Next() {
+		var i SubmissionResultsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Period,
+			&i.Result,
+			&i.Note,
+			&i.RecordedAt,
+			&i.RecordedByName,
 		); err != nil {
 			return nil, err
 		}

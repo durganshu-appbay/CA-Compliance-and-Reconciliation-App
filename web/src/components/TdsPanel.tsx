@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { PortalResult } from '@/components/PortalResult'
 import { ErrorState, LoadingRows, Panel } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { type TdsChallan, type TdsDeductor, type TdsSettings, api } from '@/lib/api'
+import { type CsiFile, FieldErrors, type TdsChallan, type TdsDeductor, type TdsSettings, api, sendFile } from '@/lib/api'
 import { formatDate } from '@/lib/dates'
 import { formatRupees, parsePaise } from '@/lib/money'
 
@@ -268,9 +269,8 @@ function ChallanRow({ companyId, c }: { companyId: number; c: TdsChallan }) {
 
 function Statement({ companyId, fy, fvu }: { companyId: number; fy: string; fvu: boolean }) {
   const [quarter, setQuarter] = useState('Q1')
-  const [csi, setCsi] = useState<File | null>(null)
   const st = useQuery({ queryKey: ['tds-statement', companyId, fy, quarter], queryFn: () => api.tdsStatement(companyId, fy, quarter) })
-  const check = useMutation({ mutationFn: () => api.tdsValidate(companyId, fy, quarter, csi) })
+  const check = useMutation({ mutationFn: () => api.tdsValidate(companyId, fy, quarter) })
   return (
     <Panel title="Form 140 (quarterly TDS statement)">
       <div className="grid gap-3 p-4" data-testid="form140">
@@ -342,29 +342,37 @@ function Statement({ companyId, fy, fvu }: { companyId: number; fy: string; fvu:
             {st.data.unpaid.map((u) => `${u.voucher} (${formatRupees(u.taxPaise)})`).join(', ')}.
           </p>
         )}
+        {st.data && <ChallanFile companyId={companyId} fy={fy} quarter={quarter} csi={st.data.csi} howTo={st.data.howToCsi} />}
         {st.data?.ready && (
           <div className="grid gap-2 border-t pt-3">
             {fvu ? (
               <>
-                <p className="text-muted-foreground">
-                  Check the file with the government's FVU. FVU makes the upload file only with the challan file (.csi) downloaded
-                  from the e-filing portal for the TAN.
-                </p>
                 <div className="flex flex-wrap items-center gap-3">
-                  <Input type="file" accept=".csi" aria-label="Challan file (.csi)" className="w-72" onChange={(e) => setCsi(e.target.files?.[0] ?? null)} />
                   <Button variant="outline" disabled={check.isPending} onClick={() => check.mutate()}>
                     {check.isPending ? 'Checking…' : 'Check with FVU'}
                   </Button>
+                  <span className="text-muted-foreground">
+                    Checks the file with the government's FVU, with the quarter's challan file when it is uploaded.
+                  </span>
                 </div>
                 {check.isError && <p className="text-destructive">{errorText(check.error)}</p>}
                 {check.data && (
-                  <div role="status" className="rounded-md border px-3 py-2">
-                    {check.data.valid && 'FVU accepted the file and made the upload file.'}
-                    {!check.data.valid && (check.data.errors?.length ?? 0) === 0 && check.data.note}
+                  <div role="status" className="grid gap-1 rounded-md border px-3 py-2">
+                    {check.data.valid && <p>FVU accepted the file and made the upload file.</p>}
+                    {!check.data.valid && (check.data.errors?.length ?? 0) === 0 && <p>{check.data.note}</p>}
+                    {check.data.missing && <p className="text-caution">{check.data.missing}</p>}
                     {(check.data.errors?.length ?? 0) > 0 && (
-                      <ul className="list-disc pl-5 text-destructive">
-                        {check.data.errors!.map((e) => (
-                          <li key={e}>{e}</li>
+                      <ul className="list-disc pl-5" data-testid="fvu-errors">
+                        {check.data.errors!.map((e, i) => (
+                          <li key={i}>
+                            <span className="text-destructive">{e.plain || e.message}</span>
+                            <span className="text-[12px] text-muted-foreground">
+                              {' '}
+                              ({e.code ? `${e.code}: ` : ''}
+                              {e.plain ? e.message : ''}
+                              {e.line ? `${e.plain ? '; ' : ''}line ${e.line}` : ''})
+                            </span>
+                          </li>
                         ))}
                       </ul>
                     )}
@@ -376,9 +384,51 @@ function Statement({ companyId, fy, fvu }: { companyId: number; fy: string; fvu:
                 FVU is not set up on this server (CA_FVU_DIR). Check the downloaded file with the government's FVU before filing.
               </p>
             )}
+            <PortalResult companyId={companyId} kind="tds" period={`${fy} ${quarter}`} />
           </div>
         )}
       </div>
     </Panel>
+  )
+}
+
+// ChallanFile is the quarter's challan file (.csi), downloaded from the e-filing portal for the
+// company's TAN and uploaded here; FVU checks the statement's challans against it.
+function ChallanFile({ companyId, fy, quarter, csi, howTo }: { companyId: number; fy: string; quarter: string; csi: CsiFile | null; howTo: string }) {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState('')
+  const upload = useMutation({
+    mutationFn: (file: File) => sendFile(`/companies/${companyId}/tds/csi?fy=${fy}&quarter=${quarter}`, file, () => {}),
+    onSuccess: () => {
+      setError('')
+      void queryClient.invalidateQueries({ queryKey: ['tds-statement', companyId, fy, quarter] })
+    },
+    onError: (e) => setError(e instanceof FieldErrors ? Object.values(e.errors).join(' ') : errorText(e)),
+  })
+  return (
+    <div className="grid gap-2 border-t pt-3" data-testid="challan-file">
+      {csi ? (
+        <p>
+          Challan file for {quarter}: {csi.name} ({csi.uploadedBy}, {formatDate(csi.uploadedAt.slice(0, 10))}).
+        </p>
+      ) : (
+        <p className="text-caution">No challan file (.csi) is uploaded for {quarter}. {howTo}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          type="file"
+          accept=".csi"
+          aria-label="Upload the challan file (.csi)"
+          className="w-80"
+          disabled={upload.isPending}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) upload.mutate(file)
+            e.target.value = ''
+          }}
+        />
+      </div>
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+    </div>
   )
 }

@@ -48,6 +48,17 @@ test('portal downloads are read when uploaded and shown on the Portal data tab',
   await expect(threeB.getByRole('row').filter({ hasText: '(1) Import of goods' })).toContainText('₹3,600.50')
   await expect(threeB.getByRole('row').filter({ hasText: '29-Karnataka' })).toContainText('₹30,000.00')
 
+  // The figures are checked beside the PDF before reconciliation uses them: one corrected, one typed.
+  const check = threeB.getByTestId('gstr3b-check')
+  await expect(check).toContainText('Not checked yet')
+  await check.getByRole('button', { name: 'Check the figures beside the PDF' }).click()
+  await expect(check.getByTitle('The filed GSTR-3B PDF')).toBeVisible()
+  const figures = check.getByRole('form', { name: 'Check the GSTR-3B figures' })
+  await figures.getByLabel(/^4 \(1\) Import of goods.*Integrated tax$/).fill('3,600.00')
+  await figures.locator('input.bg-caution-soft').first().fill('10')
+  await figures.getByRole('button', { name: 'Save the checked figures' }).click()
+  await expect(check).toContainText('1 corrected, 1 typed')
+
   const tds = page.getByTestId('portal-form26as')
   await expect(tds).toContainText('PAN AAACS1234Q')
   await expect(tds.getByRole('row').filter({ hasText: 'PNEA12345B' })).toContainText('₹3,000.00')

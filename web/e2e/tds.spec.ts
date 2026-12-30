@@ -28,4 +28,15 @@ test('Form 140 waits for what Tally does not hold, then is ready', async ({ page
   await expect(form).not.toContainText('the BSR code')
   // The company has no TAN yet: the file still waits for it.
   await expect(form).toContainText("the deductor's TAN (company details)")
+
+  // The quarter's challan file (.csi): how to download it, and it must be for the company's TAN.
+  const challan = page.getByTestId('challan-file')
+  await expect(challan).toContainText('No challan file (.csi) is uploaded for Q1')
+  await expect(challan).toContainText('e-File > e-Pay Tax > Payment History')
+  await challan.getByLabel('Upload the challan file (.csi)').setInputFiles({
+    name: 'MUMS12345A301226.csi',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('invented challan file\r\n'),
+  })
+  await expect(challan.getByRole('alert')).toContainText("Enter the company's TAN in its details first")
 })

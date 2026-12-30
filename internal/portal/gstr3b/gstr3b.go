@@ -519,3 +519,53 @@ func contains(texts []string, sub string) bool {
 	}
 	return false
 }
+
+// rowNames are the rows' labels as the form prints them (shortened), for a return typed in by
+// hand when its PDF's layout is not recognised.
+var rowNames = map[string]string{
+	"3.1 a":                    "(a) Outward taxable supplies (other than zero rated, nil rated and exempted)",
+	"3.1 b":                    "(b) Outward taxable supplies (zero rated)",
+	"3.1 c":                    "(c) Other outward supplies (nil rated, exempted)",
+	"3.1 d":                    "(d) Inward supplies (liable to reverse charge)",
+	"3.1 e":                    "(e) Non-GST outward supplies",
+	"3.1.1 i":                  "(i) Taxable supplies on which electronic commerce operator pays tax",
+	"3.1.1 ii":                 "(ii) Taxable supplies made by the registered person through electronic commerce operator",
+	"3.2 unregistered":         "Supplies made to unregistered persons",
+	"3.2 composition":          "Supplies made to composition taxable persons",
+	"3.2 uin":                  "Supplies made to UIN holders",
+	"4 A1":                     "(A)(1) Import of goods",
+	"4 A2":                     "(A)(2) Import of services",
+	"4 A3":                     "(A)(3) Inward supplies liable to reverse charge",
+	"4 A4":                     "(A)(4) Inward supplies from ISD",
+	"4 A5":                     "(A)(5) All other ITC",
+	"4 B1":                     "(B)(1) As per rules 38, 42 and 43 and section 17(5)",
+	"4 B2":                     "(B)(2) Others",
+	"4 C":                      "(C) Net ITC available (A) - (B)",
+	"4 D1":                     "(D)(1) ITC reclaimed",
+	"4 D2":                     "(D)(2) Ineligible ITC under section 16(4)",
+	"5 composition_exempt_nil": "From a supplier under composition scheme, exempt and nil rated supply",
+	"5 non_gst":                "Non-GST supply",
+	"5.1 interest":             "Interest",
+	"5.1 late_fee":             "Late fee",
+	"6.1 igst":                 "Integrated tax (other than reverse charge)",
+	"6.1 cgst":                 "Central tax (other than reverse charge)",
+	"6.1 sgst":                 "State/UT tax (other than reverse charge)",
+	"6.1 cess":                 "Cess (other than reverse charge)",
+	"6.1 rc_igst":              "Integrated tax (reverse charge)",
+	"6.1 rc_cgst":              "Central tax (reverse charge)",
+	"6.1 rc_sgst":              "State/UT tax (reverse charge)",
+	"6.1 rc_cess":              "Cess (reverse charge)",
+}
+
+// Blank is every cell of the form, blank and labelled, for a return typed in by hand. Table 3.2
+// has one row per kind of supply, without places of supply.
+func Blank() []Value {
+	var r Return
+	for _, tb := range tables {
+		r.blankTable(tb)
+	}
+	for i, v := range r.Values {
+		r.Values[i].Label = rowNames[v.Table+" "+v.Row]
+	}
+	return r.Values
+}

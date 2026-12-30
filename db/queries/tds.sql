@@ -65,3 +65,10 @@ FROM tds_entries WHERE read_id = $1 ORDER BY id;
 
 -- name: CompanyGSTINs :many
 SELECT gstin FROM company_gstins WHERE company_id = $1 ORDER BY gstin;
+
+-- name: CurrentCSIFile :one
+-- The quarter's current challan file (.csi); period is the quarter's first month.
+SELECT d.id, d.original_name, d.uploaded_at, u.name AS uploaded_by_name
+FROM company_documents d JOIN users u ON u.id = d.uploaded_by
+WHERE d.company_id = $1 AND d.firm_id = $2 AND d.document_code = 'TDS_CSI' AND d.period = $3 AND d.removed_at IS NULL
+ORDER BY d.id DESC LIMIT 1;

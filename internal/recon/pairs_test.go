@@ -2,12 +2,14 @@ package recon_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"testing"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally/tallytest"
@@ -139,6 +141,10 @@ func TestPreparedGSTR3BAgainstFiled(t *testing.T) {
 
 	// A filed return that agrees with the books: no differences, nothing left uncompared.
 	filed := e.uploadDoc(t, "GST_FILED", "2026-04", "3b.pdf", "../portal/gstr3b/testdata/gstr3b-202604-books.pdf")
+	if _, err := e.recon.Run(ctx, e.user, e.co.ID, "gstr3b", gstin, "2026-04"); !errors.Is(err, recon.ErrGSTR3BNotChecked) {
+		t.Errorf("before the figures are checked: err = %v", err)
+	}
+	e.checkAsRead(t)
 	res, err := e.recon.Run(ctx, e.user, e.co.ID, "gstr3b", gstin, "2026-04")
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +159,7 @@ func TestPreparedGSTR3BAgainstFiled(t *testing.T) {
 	if _, err := e.docs.Replace(ctx, e.user, e.co.ID, filed.ID, "3b.pdf", data); err != nil {
 		t.Fatal(err)
 	}
+	e.checkAsRead(t)
 	if res, err = e.recon.Run(ctx, e.user, e.co.ID, "gstr3b", gstin, "2026-04"); err != nil {
 		t.Fatal(err)
 	}
@@ -209,4 +216,29 @@ func TestRunRefusesAnUnknownPair(t *testing.T) {
 	if _, err := e.recon.Run(context.Background(), e.user, e.co.ID, "gstr9", gstin, "2026-04"); !errors.Is(err, recon.ErrBadPair) {
 		t.Errorf("err = %v", err)
 	}
+}
+
+// checkAsRead checks the figures of the newest unchecked filed GSTR-3B as they were read.
+func (e env) checkAsRead(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	p := portal.NewService(e.pool)
+	reads, err := p.List(ctx, e.user, e.co.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range reads {
+		if r.Kind != "gstr3b" || r.Check != nil {
+			continue
+		}
+		var sum struct{ Cells []portal.CheckedCell }
+		if err := json.Unmarshal(r.Summary, &sum); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.CheckGSTR3B(ctx, e.user, e.co.ID, r.ID, portal.CheckInput{Cells: sum.Cells}); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	t.Fatal("no unchecked filed GSTR-3B")
 }

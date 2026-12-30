@@ -76,8 +76,8 @@ func newServerWithPool(t *testing.T, cfg config.Config) (http.Handler, *pgxpool.
 		LLMSettings: llmSettings,
 		Compliance:  compliance.NewService(pool),
 		Push:        push.NewService(pool, tally.NewService(pool, tally.NewClient(fake.URL)), recon.NewService(pool)),
-		Payroll:     payroll.NewService(pool),
-		TDS:         tds.NewService(pool, cfg.FVUDir),
+		Payroll:     payroll.NewService(pool).UseDocuments(docs),
+		TDS:         tds.NewService(pool, cfg.FVUDir).UseDocuments(docs),
 		Liability:   liability.NewService(pool),
 		Prepare:     prepare.NewService(pool),
 	}, static), pool

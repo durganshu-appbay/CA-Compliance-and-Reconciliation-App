@@ -15,6 +15,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 )
@@ -75,7 +76,7 @@ func reconError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, recon.ErrGSTINNotCompanys), errors.Is(err, recon.ErrBadPeriod), errors.Is(err, recon.ErrBadPair):
 		http.Error(w, msg, http.StatusBadRequest)
 	case errors.Is(err, recon.ErrNoFiledReturn), errors.Is(err, recon.ErrNoBooks), errors.Is(err, recon.ErrNoGSTR2B),
-		errors.Is(err, recon.ErrNoFiledGSTR3B), errors.Is(err, recon.ErrNoPrepared), errors.Is(err, recon.ErrNoForm168),
+		errors.Is(err, recon.ErrNoFiledGSTR3B), errors.Is(err, recon.ErrGSTR3BNotChecked), errors.Is(err, recon.ErrNoPrepared), errors.Is(err, recon.ErrNoForm168),
 		errors.Is(err, recon.ErrNoITR), errors.Is(err, tally.ErrYearsMissing):
 		http.Error(w, msg, http.StatusConflict)
 	default:
@@ -232,13 +233,41 @@ func (h handlers) payrollESIC(w http.ResponseWriter, r *http.Request) {
 func payrollError(w http.ResponseWriter, r *http.Request, err error) {
 	msg := strings.TrimPrefix(err.Error(), "payroll: ")
 	switch {
+	case writeFieldErrors(w, err):
 	case errors.Is(err, companies.ErrNotFound):
 		http.NotFound(w, r)
 	case errors.Is(err, payroll.ErrBadPeriod):
 		http.Error(w, msg, http.StatusBadRequest)
-	case errors.Is(err, payroll.ErrNoRegister), errors.Is(err, payroll.ErrNoRate):
+	case errors.Is(err, payroll.ErrNoRegister), errors.Is(err, payroll.ErrNoRate), errors.Is(err, payroll.ErrMatchESIC), errors.Is(err, payroll.ErrNoESICTemplate):
 		http.Error(w, msg, http.StatusConflict)
 	default:
 		serverError(w, r, "payroll", err)
+	}
+}
+
+// checkGSTR3B saves a person's check of the figures read from a filed GSTR-3B PDF.
+func (h handlers) checkGSTR3B(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	readID, err := strconv.ParseInt(chi.URLParam(r, "readID"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var in portal.CheckInput
+	if !readJSONLimit(w, r, &in, 256<<10) { // about 90 figures
+		return
+	}
+	c, err := h.Portal.CheckGSTR3B(r.Context(), auth.UserFrom(r.Context()), id, readID, in)
+	switch {
+	case writeFieldErrors(w, err):
+	case errors.Is(err, companies.ErrNotFound):
+		http.NotFound(w, r)
+	case err != nil:
+		serverError(w, r, "gstr3b check", err)
+	default:
+		writeJSON(w, c)
 	}
 }

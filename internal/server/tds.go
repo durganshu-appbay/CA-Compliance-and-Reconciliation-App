@@ -108,25 +108,44 @@ func (h handlers) tdsStatementFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, text)
 }
 
-// tdsValidate runs FVU on the statement. The body, when not empty, is the TAN's challan file
-// (.csi) downloaded from the e-filing portal.
+// tdsValidate runs FVU on the statement, with the quarter's uploaded challan file (.csi).
 func (h handlers) tdsValidate(w http.ResponseWriter, r *http.Request) {
 	id, ok := companyID(w, r)
 	if !ok {
 		return
 	}
-	csi, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 5<<20))
-	if err != nil {
-		http.Error(w, "the challan file is too large", http.StatusRequestEntityTooLarge)
-		return
-	}
 	q := r.URL.Query()
-	res, err := h.TDS.Validate(r.Context(), auth.UserFrom(r.Context()), id, q.Get("fy"), q.Get("quarter"), csi)
+	res, err := h.TDS.Validate(r.Context(), auth.UserFrom(r.Context()), id, q.Get("fy"), q.Get("quarter"))
 	if err != nil {
 		tdsError(w, r, err)
 		return
 	}
 	writeJSON(w, res)
+}
+
+// tdsUploadCSI stores the quarter's challan file (.csi) as a document, with the same checks and
+// audit as every upload; the file must be for the company's TAN.
+func (h handlers) tdsUploadCSI(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	period, err := tds.CSIPeriod(q.Get("fy"), q.Get("quarter"))
+	if err != nil {
+		tdsError(w, r, err)
+		return
+	}
+	name, data, ok := readUpload(w, r)
+	if !ok {
+		return
+	}
+	f, err := h.Documents.Upload(r.Context(), auth.UserFrom(r.Context()), id, "TDS_CSI", period, name, data)
+	if err != nil {
+		documentError(w, r, err)
+		return
+	}
+	writeJSON(w, f)
 }
 
 func tdsError(w http.ResponseWriter, r *http.Request, err error) {

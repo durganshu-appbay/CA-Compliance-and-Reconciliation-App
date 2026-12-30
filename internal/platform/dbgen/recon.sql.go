@@ -147,6 +147,45 @@ func (q *Queries) CreateReconRun(ctx context.Context, arg CreateReconRunParams) 
 	return i, err
 }
 
+const currentGSTR3BReads = `-- name: CurrentGSTR3BReads :many
+SELECT r.id, r.gstin FROM portal_reads r
+JOIN company_documents d ON d.id = r.document_id
+WHERE r.company_id = $1 AND r.kind = 'gstr3b' AND r.period = $2 AND d.removed_at IS NULL
+ORDER BY r.read_at DESC, r.id DESC
+`
+
+type CurrentGSTR3BReadsParams struct {
+	CompanyID int64
+	Period    string
+}
+
+type CurrentGSTR3BReadsRow struct {
+	ID    int64
+	Gstin string
+}
+
+// The company's current filed-GSTR-3B reads of a month, newest first (gstin ” when the layout was
+// not recognised: the check says which GSTIN).
+func (q *Queries) CurrentGSTR3BReads(ctx context.Context, arg CurrentGSTR3BReadsParams) ([]CurrentGSTR3BReadsRow, error) {
+	rows, err := q.db.Query(ctx, currentGSTR3BReads, arg.CompanyID, arg.Period)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CurrentGSTR3BReadsRow
+	for rows.Next() {
+		var i CurrentGSTR3BReadsRow
+		if err := rows.Scan(&i.ID, &i.Gstin); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const currentPortalRead = `-- name: CurrentPortalRead :one
 SELECT r.id FROM portal_reads r
 JOIN company_documents d ON d.id = r.document_id

@@ -273,6 +273,17 @@ type DueDateRule struct {
 	CaChecked     bool
 }
 
+type EsicTemplateMapping struct {
+	ID          int64
+	FirmID      int64
+	CompanyID   int64
+	Fingerprint string
+	Headers     []byte
+	Fields      []byte
+	ConfirmedBy int64
+	ConfirmedAt pgtype.Timestamptz
+}
+
 type FiledReturn struct {
 	ID         int64
 	FirmID     int64
@@ -370,6 +381,26 @@ type Gstr2bSummary struct {
 	CessPaise int64
 }
 
+type Gstr3bCheck struct {
+	ID        int64
+	FirmID    int64
+	ReadID    int64
+	Gstin     string
+	CheckedBy int64
+	CheckedAt pgtype.Timestamptz
+}
+
+type Gstr3bCheckedValue struct {
+	CheckID int64
+	Tbl     string
+	RowKey  string
+	Col     string
+	Place   string
+	Label   string
+	Paise   pgtype.Int8
+	Origin  string
+}
+
 type Gstr3bValue struct {
 	FirmID int64
 	ReadID int64
@@ -437,6 +468,18 @@ type PortalRead struct {
 	Summary    []byte
 	ReadBy     int64
 	ReadAt     pgtype.Timestamptz
+}
+
+type PortalSubmissionResult struct {
+	ID         int64
+	FirmID     int64
+	CompanyID  int64
+	Kind       string
+	Period     string
+	Result     string
+	Note       string
+	RecordedBy int64
+	RecordedAt pgtype.Timestamptz
 }
 
 type PreparedForm struct {
