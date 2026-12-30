@@ -28,6 +28,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/connector"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
@@ -86,6 +87,8 @@ func run(args []string) error {
 		return createUser(ctx, cfg, args)
 	case "create-company":
 		return createCompany(ctx, cfg, args)
+	case "create-connector-token":
+		return createConnectorToken(ctx, cfg, args)
 	case "service":
 		if len(args) != 1 {
 			return errors.New("usage: server service install|uninstall|start|stop")
@@ -154,6 +157,31 @@ func createCompany(ctx context.Context, cfg config.Config, args []string) error 
 	return nil
 }
 
+// createConnectorToken makes the token a firm's Tally connector signs in with (web mode).
+func createConnectorToken(ctx context.Context, cfg config.Config, args []string) error {
+	fs := flag.NewFlagSet("create-connector-token", flag.ContinueOnError)
+	firm := fs.String("firm", "", "CA firm name (must exist)")
+	name := fs.String("name", "", "where the connector runs, such as Office PC")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *firm == "" || *name == "" {
+		return errors.New("-firm and -name are required")
+	}
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	token, err := connector.NewTokens(pool).Create(ctx, *firm, *name)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "Give this token to the Tally connector (CA_CONNECTOR_TOKEN). It is shown only once:")
+	fmt.Println(token)
+	return nil
+}
+
 // program runs the HTTP server under kardianos/service, which handles both console and Windows service runs.
 type program struct {
 	cfg   config.Config
@@ -192,7 +220,16 @@ func (p *program) Start(service.Service) error {
 	if err != nil {
 		return err
 	}
-	tallySvc := tally.NewService(pool, tally.NewClient(p.cfg.TallyURL))
+	// Offline, the server reaches TallyPrime on the office network. In web mode it cannot: each
+	// firm's Tally connector takes the requests from the relay.
+	tallyClient := tally.NewClient(p.cfg.TallyURL)
+	var relay *connector.Relay
+	var connectors *connector.Tokens
+	if p.cfg.Mode == config.ModeWeb {
+		relay, connectors = connector.NewRelay(30*time.Second), connector.NewTokens(pool)
+		tallyClient = tally.NewClientWithHTTP("http://tally-connector", &http.Client{Transport: relay, Timeout: 5 * time.Minute})
+	}
+	tallySvc := tally.NewService(pool, tallyClient)
 	if p.cfg.TallySyncEvery > 0 {
 		if p.river, err = tally.NewScheduler(pool, tallySvc, p.cfg.TallySyncEvery); err != nil {
 			return err
@@ -218,6 +255,8 @@ func (p *program) Start(service.Service) error {
 		TDS:        tds.NewService(pool, p.cfg.FVUDir),
 		Liability:  liability.NewService(pool),
 		Prepare:    prepare.NewService(pool),
+		Relay:      relay,
+		Connectors: connectors,
 	}
 	p.http = &http.Server{
 		Addr:              p.cfg.ListenAddr,

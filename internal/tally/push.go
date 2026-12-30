@@ -149,6 +149,7 @@ func (s *Service) PushPreview(ctx context.Context, u auth.User, companyID int64,
 // Push creates v in the linked Tally company, after checking that Tally has that company open.
 // It returns the request sent and Tally's answer; a voucher Tally refused is not an error.
 func (s *Service) Push(ctx context.Context, u auth.User, companyID int64, v NewVoucher) (string, ImportResult, error) {
+	ctx = WithFirm(ctx, u.FirmID)
 	link, err := s.link(ctx, u, companyID)
 	if err != nil {
 		return "", ImportResult{}, err

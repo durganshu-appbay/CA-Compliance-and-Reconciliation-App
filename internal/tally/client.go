@@ -27,6 +27,20 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
 )
 
+type firmKey struct{}
+
+// WithFirm says which firm a request to Tally is for. In web mode the request goes through that
+// firm's Tally connector (package connector); offline, it is not used.
+func WithFirm(ctx context.Context, firmID int64) context.Context {
+	return context.WithValue(ctx, firmKey{}, firmID)
+}
+
+// FirmFrom returns the firm WithFirm set.
+func FirmFrom(ctx context.Context) (int64, bool) {
+	id, ok := ctx.Value(firmKey{}).(int64)
+	return id, ok
+}
+
 // ErrUnreachable is returned when Tally does not answer.
 var ErrUnreachable = errors.New("tally: TallyPrime is not reachable; open it with its HTTP server on")
 
@@ -118,6 +132,9 @@ func (c *Client) export(ctx context.Context, body string, reply interface{ err()
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if errors.Is(err, ErrUnreachable) { // the web connector's relay says why
+			return errors.Unwrap(err)
 		}
 		return fmt.Errorf("%w (%s)", ErrUnreachable, c.url)
 	}

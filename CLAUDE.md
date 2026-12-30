@@ -85,7 +85,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 ## Layout
 
-Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
+Built so far: `cmd/server`, `cmd/tally-connector`, `internal/connector` (web-mode Tally relay), `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
 `internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/payroll` (ECR, ESIC), `internal/push` (Tally push), `internal/annual` (ITR-6 vs trial balance), `internal/onboarding` (questions), `internal/documents` (uploads),
 `internal/portal` (portal downloads and the ITR read on upload), `internal/books` (books loader), `internal/forms/{gstr3b,prepare}`,
@@ -100,7 +100,7 @@ internal/tally/tallytest/ Fake TallyPrime replaying internal/tally/testdata (tes
 tools/e2eserver/      Throwaway database + fake Tally + app, for Playwright (development only)
 tools/tallyrecord/    Records TallyPrime's replies as test data; only the invented test company
 web/e2e/              Playwright tests
-cmd/tally-connector/  Small Windows service for web mode
+cmd/tally-connector/  Small Windows service for web mode: relays the app's Tally requests (internal/connector)
 internal/platform/    Shared: database, auth, audit log, LLM client, money
 internal/onboarding/  Spec 1: onboarding questions (JSON tree in question_sets, expr conditions)
 internal/documents/   Spec 1: uploaded document files (Store interface; local folder only for now)
@@ -132,6 +132,8 @@ Settings are environment variables: `CA_DATABASE_URL` (required; the `ca_server`
 such as `6h`: a River job syncs every linked company's changes; off when unset), `CA_DOCUMENTS_DIR` (required by the
 server: an absolute folder outside the repo for uploaded documents; see `docs/documents.md`), `CA_FVU_DIR` (optional: the folder
 of the government's TDS_STANDALONE_FVU_1.2.jar; Java on PATH; FVU tests run only when it is set).
+In web mode the server reaches Tally only through each firm's `tally-connector`, which reads
+`CA_APP_URL` (https://), `CA_CONNECTOR_TOKEN` and `CA_TALLY_URL`.
 Database tests need `CA_TEST_DATABASE_URL`: the owner role (CREATEDB, member of `ca_runtime`),
 connected to any database. Each test package creates and drops its own `ca_test_*` database and
 runs as `ca_runtime`, like the server. Tests fail, not skip, if it is unset.
@@ -153,6 +155,8 @@ That folder also holds the local PostgreSQL passwords; it is outside the repo.
 | Regenerate sqlc | `sqlc generate` (after editing `db/queries` or `db/migrations`) |
 | Migrate | `go run ./cmd/server migrate up` / `migrate down` (the server also migrates on start) |
 | Create a user | `go run ./cmd/server create-user -firm "Firm" -email a@b.test -name "Name" -role ca` (password on stdin) |
+| Connector token (web mode) | `go run ./cmd/server create-connector-token -firm "Firm" -name "Office PC"` (printed once) |
+| Tally connector | `go build -o bin/ ./cmd/tally-connector`; on the Tally PC `bin\tally-connector.exe service install`, then `service start` |
 | Create a company | `go run ./cmd/server create-company -firm "Firm" -name "X Pvt Ltd" -pan AAAAA9999A -gstin 27AAAAA9999A1Z5` |
 | Run server | `go run ./cmd/server` (serves `web/dist` as built at compile time) |
 | Make GSTR-3B test PDFs | `node scripts/make-gstr3b-pdfs.mjs` in `web/` (invented figures; writes `internal/portal/gstr3b/testdata`) |
