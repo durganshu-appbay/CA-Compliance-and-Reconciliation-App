@@ -166,27 +166,54 @@ func Ledger(months []string, dues, payments []Movement, dueDate func(string) tim
 	return out
 }
 
+// Rate is the interest rate in force on a date, in basis points; ok is false when not entered.
+type Rate func(d time.Time) (bp int64, ok bool)
+
 // DayRate is GST-style interest: bp a year for each day from the due date to the payment date,
 // rounded to the nearest paisa.
 func DayRate(bpPerYear int64) Interest {
+	return DayRates(func(time.Time) (int64, bool) { return bpPerYear, true })
+}
+
+// DayRates is DayRate with the rate in force on each day late, so a change of rate in the middle
+// of a month splits the days. A day with no rate entered earns nothing.
+func DayRates(rate Rate) Interest {
 	return func(amount money.Paise, _, due, paid time.Time) money.Paise {
-		days := int64(paid.Sub(due).Hours() / 24)
-		if days <= 0 {
+		var bpDays int64
+		for d := due.AddDate(0, 0, 1); !d.After(paid); d = d.AddDate(0, 0, 1) {
+			if bp, ok := rate(d); ok {
+				bpDays += bp
+			}
+		}
+		if bpDays <= 0 {
 			return 0
 		}
-		return roundDiv(int64(amount)*bpPerYear*days, 10000*365)
+		return roundDiv(int64(amount)*bpDays, 10000*365)
 	}
 }
 
 // MonthRate is TDS-style interest: bp a month for each calendar month or part of one from the
 // month of deduction to the month of payment, when paid after the due date.
 func MonthRate(bpPerMonth int64) Interest {
+	return MonthRates(func(time.Time) (int64, bool) { return bpPerMonth, true })
+}
+
+// MonthRates is MonthRate with each month or part at the rate in force on its first day (the
+// deduction date for the first month). [ASSUMPTION] needs CA check.
+func MonthRates(rate Rate) Interest {
 	return func(amount money.Paise, deducted, due, paid time.Time) money.Paise {
 		if !paid.After(due) {
 			return 0
 		}
-		months := int64((paid.Year()*12 + int(paid.Month())) - (deducted.Year()*12 + int(deducted.Month())) + 1)
-		return roundDiv(int64(amount)*bpPerMonth*months, 10000)
+		var bpMonths int64
+		start := deducted
+		for !start.After(paid) {
+			if bp, ok := rate(start); ok {
+				bpMonths += bp
+			}
+			start = time.Date(start.Year(), start.Month()+1, 1, 0, 0, 0, 0, start.Location())
+		}
+		return roundDiv(int64(amount)*bpMonths, 10000)
 	}
 }
 

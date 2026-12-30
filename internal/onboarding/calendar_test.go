@@ -102,6 +102,7 @@ func TestCalendarOfTheSmallITCompany(t *testing.T) {
 		{"ITR6", "", "FY 2025-26", "2026-10-31", onboarding.StatusUpcoming},
 		{"AOC4", "", "FY 2025-26", "2026-09-29", onboarding.StatusUpcoming}, // AGM 30 Aug + 30 days
 		{"DPT3", "", "FY 2025-26", "2026-06-30", onboarding.StatusBacklog},
+		{"MGT7A", "", "FY 2025-26", "2026-10-29", onboarding.StatusUpcoming}, // AGM 30 Aug + 60 days (s.92(4))
 	}
 	for _, c := range cases {
 		e := entry(v, c.form, c.scope, c.period)
@@ -123,7 +124,7 @@ func TestCalendarOfTheSmallITCompany(t *testing.T) {
 	if n != 5 {
 		t.Errorf("GSTR-1 backlog: %d, want 5 (March to July 2026)", n)
 	}
-	for _, form := range []string{"MGT7A", "DIR3KYC", "PT"} {
+	for _, form := range []string{"DIR3KYC", "PT"} {
 		if w := undecided(v, form); len(w) == 0 || !strings.HasPrefix(w[0], "Due date not yet entered") {
 			t.Errorf("%s: %q, want due date not yet entered", form, w)
 		}
@@ -143,10 +144,17 @@ func TestQRMPGSTINFilesQuarterly(t *testing.T) {
 	if e := entry(v, "GSTR1", "29AAACL2002B1Z2", "Apr 2026"); e != nil {
 		t.Error("a QRMP GSTIN has no monthly GSTR-1")
 	}
-	for _, form := range []string{"GSTR3B", "PMT06"} {
-		if w := undecided(v, form); len(w) == 0 || !strings.HasPrefix(w[0], "Due date not yet entered") {
-			t.Errorf("%s for a QRMP GSTIN: %q", form, w)
+	// GSTR-3B: Karnataka (29) files by the 22nd (CGST rule 61(1)(ii)); PMT-06 by the 25th, for the
+	// first two months of each quarter (rule 61(3)).
+	for _, c := range []struct{ form, period, due string }{
+		{"GSTR3B", "Q1 2026-27", "2026-07-22"}, {"PMT06", "Apr 2026", "2026-05-25"}, {"PMT06", "May 2026", "2026-06-25"},
+	} {
+		if e := entry(v, c.form, "29AAACL2002B1Z2", c.period); e == nil || e.DueDate != c.due || !e.NeedsCACheck {
+			t.Errorf("%s %s for a QRMP GSTIN: %+v, want due %s, needs CA check", c.form, c.period, e, c.due)
 		}
+	}
+	if e := entry(v, "PMT06", "29AAACL2002B1Z2", "Jun 2026"); e != nil {
+		t.Error("PMT-06 is not paid for the last month of a quarter")
 	}
 }
 

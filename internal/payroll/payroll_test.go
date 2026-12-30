@@ -11,7 +11,7 @@ import (
 )
 
 // The rates of the migration (from memory, needs CA check).
-var rates = Rates{EPFEmployeeBP: 1200, EPSBP: 833, ESIEmployeeBP: 75, ESIEmployerBP: 325, EPSCeiling: 1500000, ESILimit: 2100000}
+var rates = Rates{EPFEmployeeBP: 1200, EPSBP: 833, ESIEmployeeBP: 75, ESIEmployerBP: 325, Ceiling: []CeilingPart{{Days: 30, Ceiling: 1500000}}, MonthDays: 30, ESILimit: 2100000}
 
 func load(t *testing.T) []Employee {
 	t.Helper()
@@ -89,6 +89,33 @@ func TestReadRefuses(t *testing.T) {
 	} {
 		if _, err := Read([]byte(c.file)); !errors.Is(err, ErrNotRegister) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}
+
+// The EPF wage ceiling rose from Rs 15,000 to Rs 25,000 on 17-09-2026 (S.O. 5109(E)). EPFO's FAQ
+// works out September 2026 day by day: wages of 20,000 count 15,000 x 16/30 + 20,000 x 14/30 =
+// 17,333.33, rounded to 17,333.
+func TestCeilingChangeInTheMiddleOfTheMonth(t *testing.T) {
+	emp := []Employee{{Code: "E1", Name: "Test Member", UAN: "100000000009", Gross: 2000000, EPFWages: 2000000, EPSMember: true}}
+	sept := rates
+	sept.Ceiling, sept.MonthDays = []CeilingPart{{Days: 16, Ceiling: 1500000}, {Days: 14, Ceiling: 2500000}}, 30
+	upTo, full := true, false
+	for _, c := range []struct {
+		name               string
+		r                  Rates
+		onCeiling          *bool
+		epf, eps, ee, pens int64
+	}{
+		{"August, up to the ceiling", rates, &upTo, 15000, 15000, 1800, 1250},
+		{"September, up to the ceiling", sept, &upTo, 17333, 17333, 2080, 1444},
+		{"September, full wages", sept, &full, 20000, 17333, 2400, 1444},
+		{"September, not answered", sept, nil, 20000, 17333, 2400, 1444},
+	} {
+		c.r.PFOnCeiling = c.onCeiling
+		l := Prepare(emp, c.r).ECR[0]
+		if l.EPFWages != c.epf || l.EPSWages != c.eps || l.EDLIWages != c.eps || l.EEShare != c.ee || l.EPSShare != c.pens || l.ERShare != c.ee-c.pens {
+			t.Errorf("%s: got %+v, want EPF %d, EPS and EDLI %d, shares %d / %d", c.name, l, c.epf, c.eps, c.ee, c.pens)
 		}
 	}
 }

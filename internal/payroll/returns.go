@@ -14,7 +14,34 @@ import (
 // Rates are the month's payroll rates and ceilings (data, needs CA check).
 type Rates struct {
 	EPFEmployeeBP, EPSBP, ESIEmployeeBP, ESIEmployerBP int64
-	EPSCeiling, ESILimit                               money.Paise
+	// Ceiling is the EPF, EPS and EDLI wage ceiling for each stretch of the month's days in which
+	// it was the same (one part in most months; two in September 2026).
+	Ceiling   []CeilingPart
+	MonthDays int
+	ESILimit  money.Paise
+	// PFOnCeiling: the company pays PF on wages up to the ceiling (true), on full wages (false),
+	// or the question is not answered (nil: EPF wages are used as entered).
+	PFOnCeiling *bool
+}
+
+// CeilingPart is a wage ceiling in force for some days of the month.
+type CeilingPart struct {
+	Days    int
+	Ceiling money.Paise
+}
+
+// capped is wages up to the ceiling, each part of the month at its own ceiling, in proportion to
+// its days (EPFO's FAQ on the 2026 change: 15,000 x 16/30 + 20,000 x 14/30 for wages of 20,000),
+// rounded to the nearest paisa.
+func (r Rates) capped(w money.Paise) money.Paise {
+	if len(r.Ceiling) == 1 {
+		return min(w, r.Ceiling[0].Ceiling)
+	}
+	var sum int64
+	for _, p := range r.Ceiling {
+		sum += int64(min(w, p.Ceiling)) * int64(p.Days)
+	}
+	return money.Paise((sum + int64(r.MonthDays)/2) / int64(r.MonthDays))
 }
 
 // ECRLine is one member's line of the EPF ECR. Amounts are whole rupees.
@@ -54,7 +81,9 @@ type Returns struct {
 
 // Prepare works out the ECR and ESIC lines. [ASSUMPTION] needs CA check:
 //   - ECR (EPFO ECR 2.0, eleven fields): wages in whole rupees, rounded half up; EPS and EDLI wages
-//     are EPF wages up to the ceiling (EPS only for EPS members); employee share = EPF wages x
+//     are EPF wages up to the ceiling (EPS only for EPS members), a ceiling that changes within
+//     the month taken day by day; EPF wages are capped too when the company pays PF up to the
+//     ceiling; employee share = EPF wages x
 //     rate; EPS share = EPS wages x rate; employer difference = employee share - EPS share; all
 //     rounded half up to the rupee; refund of advances 0;
 //   - ESIC: employees with an IP number and wages up to the limit; contributions rounded up to the
@@ -70,9 +99,12 @@ func Prepare(emps []Employee, r Rates) Returns {
 				out.Problems = append(out.Problems, fmt.Sprintf("%s has EPF wages but no UAN, so is not in the ECR.", e.Name))
 			}
 		} else {
-			epf := wholeRupees(e.EPFWages)
-			ceiling := wholeRupees(r.EPSCeiling)
-			edli := min(epf, ceiling)
+			epfPaise := e.EPFWages
+			if r.PFOnCeiling != nil && *r.PFOnCeiling {
+				epfPaise = r.capped(e.EPFWages)
+			}
+			epf := wholeRupees(epfPaise)
+			edli := min(epf, wholeRupees(r.capped(e.EPFWages)))
 			eps := int64(0)
 			if e.EPSMember {
 				eps = edli

@@ -103,3 +103,44 @@ func TestSetOff(t *testing.T) {
 }
 
 var _ = money.Paise(0)
+
+func date(s string) time.Time {
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+// A change of rate in the middle of a month: GST interest splits the days at the change; TDS
+// interest takes each month or part at the rate in force on its first day.
+func TestInterestWhenTheRateChangesMidMonth(t *testing.T) {
+	change := date("2026-10-01")
+	rate := func(before, after int64) Rate {
+		return func(d time.Time) (int64, bool) {
+			if d.Before(change) {
+				return before, true
+			}
+			return after, true
+		}
+	}
+	// Rs 1,000 due 20 September, paid 20 October: 10 days at 18% and 20 days at 24% a year:
+	// 1,00,000 paise x (10 x 1800 + 20 x 2400) / (10000 x 365) = 1,808.2, so 1,808 paise.
+	if got := DayRates(rate(1800, 2400))(100000, time.Time{}, date("2026-09-20"), date("2026-10-20")); got != 1808 {
+		t.Errorf("GST interest: %d paise, want 1808", got)
+	}
+	// The same days at one rate.
+	if got := DayRates(rate(1800, 1800))(100000, time.Time{}, date("2026-09-20"), date("2026-10-20")); got != DayRate(1800)(100000, time.Time{}, date("2026-09-20"), date("2026-10-20")) {
+		t.Errorf("one rate: %d", got)
+	}
+	// Rs 1,000 deducted 15 September, due 7 October, paid 10 November: September at 1.5%, October
+	// and November at 1%: 1,00,000 x 350 / 10000 = 3,500 paise.
+	if got := MonthRates(rate(150, 100))(100000, date("2026-09-15"), date("2026-10-07"), date("2026-11-10")); got != 3500 {
+		t.Errorf("TDS interest: %d paise, want 3500", got)
+	}
+	// A day without a rate entered earns nothing; it is not guessed.
+	none := func(d time.Time) (int64, bool) { return 1800, d.Before(change) }
+	if got := DayRates(none)(100000, time.Time{}, date("2026-09-20"), date("2026-10-20")); got != 493 {
+		t.Errorf("GST interest with no rate from October: %d paise, want 493 (10 days)", got)
+	}
+}

@@ -117,20 +117,38 @@ func TestRateCheck(t *testing.T) {
 		}
 		return 0, false
 	}
-	if got := CheckRates(ds, func(string) string { return "1024" }, rates, 2000); len(got) != 0 {
+	if got := CheckRates(ds, func(string) string { return "1024" }, rates, flat(2000)); len(got) != 0 {
 		t.Errorf("2%% of 50,000 is 1,000: %+v", got)
 	}
 	// At 1% (section 1023) 1,000 differs from 500.
 	rates1 := func(string, string, time.Time) (int64, bool) { return 100, true }
-	got := CheckRates(ds, func(string) string { return "1023" }, rates1, 2000)
+	got := CheckRates(ds, func(string) string { return "1023" }, rates1, flat(2000))
 	if len(got) != 1 || got[0].Expected != 50000 || !got[0].Checked {
 		t.Errorf("1%%: %+v", got)
 	}
 	// No PAN: the 20% rate applies.
 	noPAN, _ := Read(vouchers, nil)
-	got = CheckRates(noPAN, func(string) string { return "1024" }, rates, 2000)
+	got = CheckRates(noPAN, func(string) string { return "1024" }, rates, flat(2000))
 	if len(got) != 1 || got[0].Expected != money.Paise(1000000) {
 		t.Errorf("no PAN: %+v", got)
+	}
+	// Purchase of goods (1031) without a PAN: 5%, not 20% (Income-tax Act 2025 s.397(2)(b)(i)).
+	bySection := func(sec string, _ time.Time) (int64, bool) {
+		if sec == "1031" {
+			return 500, true
+		}
+		return 2000, true
+	}
+	goods := func(string, string, time.Time) (int64, bool) { return 10, true }
+	got = CheckRates(noPAN, func(string) string { return "1031" }, goods, bySection)
+	if len(got) != 1 || got[0].Expected != money.Paise(250000) {
+		t.Errorf("no PAN, purchase of goods: %+v, want 5%% of 50,000 = 2,500", got)
+	}
+	// No no-PAN rate entered: not checked, never guessed.
+	none := func(string, time.Time) (int64, bool) { return 0, false }
+	got = CheckRates(noPAN, func(string) string { return "1024" }, rates, none)
+	if len(got) != 1 || got[0].Checked {
+		t.Errorf("no no-PAN rate: %+v, want a note", got)
 	}
 }
 
@@ -208,4 +226,9 @@ func TestFVUFindsAWrongSection(t *testing.T) {
 	if len(res.Errors) == 0 || res.Valid {
 		t.Errorf("FVU should reject section 9999: %+v", res)
 	}
+}
+
+// flat is a no-PAN rate that is the same for every section and date.
+func flat(bp int64) func(string, time.Time) (int64, bool) {
+	return func(string, time.Time) (int64, bool) { return bp, true }
 }

@@ -29,10 +29,6 @@ LEFT JOIN tally_stock_items s ON s.company_id = v.company_id AND s.name = i.item
 WHERE v.company_id = $1 AND v.deleted_at IS NULL AND NOT v.cancelled AND NOT v.optional
   AND v.voucher_date BETWEEN @period_start::date AND @period_end::date;
 
--- name: ThresholdValues :many
-SELECT value, effective_from, effective_to FROM thresholds WHERE key = $1 AND value IS NOT NULL
-ORDER BY effective_from NULLS FIRST;
-
 -- name: CurrentGSTR2BRead :one
 -- The GSTR-2B read from the newest current file for a GSTIN and month.
 SELECT r.id FROM portal_reads r

@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const companyAnswer = `-- name: CompanyAnswer :one
+SELECT value FROM company_answers WHERE company_id = $1 AND question_key = $2
+`
+
+type CompanyAnswerParams struct {
+	CompanyID   int64
+	QuestionKey string
+}
+
+func (q *Queries) CompanyAnswer(ctx context.Context, arg CompanyAnswerParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, companyAnswer, arg.CompanyID, arg.QuestionKey)
+	var value []byte
+	err := row.Scan(&value)
+	return value, err
+}
+
 const currentSalaryRegister = `-- name: CurrentSalaryRegister :one
 SELECT r.id, d.original_name FROM portal_reads r
 JOIN company_documents d ON d.id = r.document_id

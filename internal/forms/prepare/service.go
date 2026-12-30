@@ -16,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
+
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms"
@@ -74,6 +76,7 @@ type Field struct {
 type Detail struct {
 	Summary
 	Notes  []string `json:"notes"`
+	Recalc []string `json:"recalc"` // values changed since it was prepared: prepare it again
 	Fields []Field  `json:"fields"`
 }
 
@@ -96,7 +99,7 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, for
 	if !ok {
 		return Detail{}, fmt.Errorf("%w: %s is not one of this company's GSTINs", ErrBadRequest, gstin)
 	}
-	f, syncID, twoBRead, err := Build(ctx, q, companyID, form, gstin, period)
+	f, syncID, twoBRead, err := Build(ctx, q, u.FirmID, companyID, form, gstin, period)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -144,7 +147,7 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, for
 // Build works a form out from the books of the month's latest sync and the month's current
 // GSTR-2B, without storing it. It returns the form, the sync and the GSTR-2B read it used.
 // Reconciliation uses it to recalculate a prepared form (the backward check).
-func Build(ctx context.Context, q *dbgen.Queries, companyID int64, form, gstin, period string) (forms.Form, int64, pgtype.Int8, error) {
+func Build(ctx context.Context, q *dbgen.Queries, firmID, companyID int64, form, gstin, period string) (forms.Form, int64, pgtype.Int8, error) {
 	start, end, _ := books.MonthRange(period)
 	syncID, err := q.LatestSyncOfYear(ctx, dbgen.LatestSyncOfYearParams{CompanyID: companyID, Fy: tally.FYOf(start).String()})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -162,17 +165,13 @@ func Build(ctx context.Context, q *dbgen.Queries, companyID int64, form, gstin, 
 	var twoBRead pgtype.Int8
 	switch form {
 	case "GSTR1":
-		limits, err := q.ThresholdValues(ctx, "gstr1_b2cl_min")
+		set, err := compliance.Load(ctx, q, firmID, "threshold.gstr1_b2cl_min")
 		if err != nil {
 			return forms.Form{}, 0, pgtype.Int8{}, err
 		}
 		f = gstr1.Prepare(gstin, period, vs, func(d time.Time) (money.Paise, bool) {
-			for _, l := range limits {
-				if (!l.EffectiveFrom.Valid || !d.Before(l.EffectiveFrom.Time)) && (!l.EffectiveTo.Valid || !d.After(l.EffectiveTo.Time)) {
-					return money.Paise(l.Value.Int64), true
-				}
-			}
-			return 0, false
+			limit, _, ok := set.Amount("threshold.gstr1_b2cl_min", d) // on the invoice date
+			return money.Paise(limit), ok
 		})
 	default:
 		twoB, readID, err := loadTwoB(ctx, q, companyID, gstin, period)
@@ -247,6 +246,9 @@ func (s *Service) Get(ctx context.Context, u auth.User, companyID, formID int64)
 	d := Detail{Summary: Summary{ID: row.ID, Form: row.Form, GSTIN: row.Gstin, Period: row.Period, Status: row.Status,
 		PreparedBy: row.PreparedByName, PreparedAt: row.PreparedAt.Time}}
 	if err := json.Unmarshal(row.Notes, &d.Notes); err != nil {
+		return Detail{}, err
+	}
+	if d.Recalc, err = compliance.RecalcReasons(ctx, q, u.FirmID, "prepared_form", formID); err != nil {
 		return Detail{}, err
 	}
 	fields, err := q.PreparedFields(ctx, formID)

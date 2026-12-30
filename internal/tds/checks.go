@@ -28,7 +28,7 @@ type RateIssue struct {
 // the deductee has no PAN), rounded to the nearest rupee, and returns the deductions whose tax
 // differs, and notes for those that cannot be checked. [ASSUMPTION] needs CA check; thresholds
 // (below which no tax is deducted) are not applied.
-func CheckRates(ds []Deduction, section func(ledgerGUID string) string, rateFor func(section, kind string, on time.Time) (int64, bool), noPAN int64) []RateIssue {
+func CheckRates(ds []Deduction, section func(ledgerGUID string) string, rateFor func(section, kind string, on time.Time) (int64, bool), noPAN func(section string, on time.Time) (int64, bool)) []RateIssue {
 	var out []RateIssue
 	for _, d := range ds {
 		sec := section(d.LedgerGUID)
@@ -43,8 +43,13 @@ func CheckRates(ds []Deduction, section func(ledgerGUID string) string, rateFor 
 		}
 		reason := ""
 		if !panRe.MatchString(d.PAN) {
-			if noPAN > bp {
-				bp = noPAN
+			np, ok := noPAN(sec, d.Date)
+			if !ok {
+				out = append(out, RateIssue{Deduction: d, Section: sec, Reason: "the deductee has no PAN and no no-PAN rate is entered"})
+				continue
+			}
+			if np > bp {
+				bp = np
 			}
 			reason = "the deductee has no PAN in the books, so the higher no-PAN rate applies"
 		}

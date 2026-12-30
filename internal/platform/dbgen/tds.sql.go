@@ -318,44 +318,6 @@ func (q *Queries) TDSLedgerSections(ctx context.Context, companyID int64) ([]TDS
 	return items, nil
 }
 
-const tDSSectionRates = `-- name: TDSSectionRates :many
-SELECT section_code, deductee, rate_bp, effective_from, effective_to FROM tds_section_rates
-`
-
-type TDSSectionRatesRow struct {
-	SectionCode   string
-	Deductee      string
-	RateBp        int64
-	EffectiveFrom pgtype.Date
-	EffectiveTo   pgtype.Date
-}
-
-func (q *Queries) TDSSectionRates(ctx context.Context) ([]TDSSectionRatesRow, error) {
-	rows, err := q.db.Query(ctx, tDSSectionRates)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TDSSectionRatesRow
-	for rows.Next() {
-		var i TDSSectionRatesRow
-		if err := rows.Scan(
-			&i.SectionCode,
-			&i.Deductee,
-			&i.RateBp,
-			&i.EffectiveFrom,
-			&i.EffectiveTo,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const tDSSections = `-- name: TDSSections :many
 SELECT code, section, nature FROM tds_sections ORDER BY code
 `

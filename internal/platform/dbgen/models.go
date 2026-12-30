@@ -202,6 +202,36 @@ type CompanySignatory struct {
 	DscExpiry  pgtype.Date
 }
 
+type ComplianceConfirmation struct {
+	FirmID      int64
+	ValueID     int64
+	ConfirmedBy int64
+	ConfirmedAt pgtype.Timestamptz
+}
+
+type ComplianceItem struct {
+	ID          string
+	Grp         string
+	Description string
+	Unit        string
+	Affects     []string
+	Position    int32
+}
+
+type ComplianceValue struct {
+	ID            int64
+	ItemID        string
+	FirmID        pgtype.Int8
+	Amount        pgtype.Int8
+	Params        []byte
+	EffectiveFrom pgtype.Date
+	EffectiveTo   pgtype.Date
+	Source        string
+	Note          string
+	AddedBy       pgtype.Int8
+	AddedAt       pgtype.Timestamptz
+}
+
 type ConnectorToken struct {
 	ID         int64
 	FirmID     int64
@@ -431,6 +461,16 @@ type QuestionSet struct {
 	Version    int32
 	Definition []byte
 	CreatedAt  pgtype.Timestamptz
+}
+
+type RecalcNeeded struct {
+	ID        int64
+	FirmID    int64
+	CompanyID int64
+	Kind      string
+	RefID     int64
+	ValueID   int64
+	MarkedAt  pgtype.Timestamptz
 }
 
 type ReconRun struct {

@@ -2,6 +2,7 @@ package tds
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
@@ -282,6 +284,7 @@ type StatementView struct {
 	FY       string          `json:"fy"`
 	Quarter  string          `json:"quarter"`
 	Problems []string        `json:"problems"`
+	Notes    []string        `json:"notes"`
 	Lines    []StatementLine `json:"lines"`
 	Unpaid   []StatementLine `json:"unpaid"` // deductions of the quarter not yet paid by a challan
 	Ready    bool            `json:"ready"`
@@ -310,7 +313,7 @@ func (s *Service) Statement(ctx context.Context, u auth.User, companyID int64, f
 	if err != nil {
 		return StatementView{}, "", err
 	}
-	v := StatementView{FY: fy, Quarter: quarter, Problems: nonNil(st.Problems())}
+	v := StatementView{FY: fy, Quarter: quarter, Problems: nonNil(st.Problems()), Notes: nonNil(st.Notes)}
 	for _, l := range st.Lines {
 		v.Lines = append(v.Lines, line(l.Deduction, l.Tax, st.Section(l.Deduction.LedgerGUID), l.Payment.Voucher))
 	}
@@ -383,11 +386,39 @@ func build(ctx context.Context, q *dbgen.Queries, u auth.User, companyID int64, 
 		return Statement{}, nil, err
 	}
 	ds, ps := Read(vs, pans)
+	// Form 140 is an Income-tax Act 2025 form: only deductions whose credit (the voucher date in
+	// the books, taken as the earlier of payment or credit [ASSUMPTION]) is on or after the date
+	// the new forms apply. Earlier ones go in Form 26Q, which this app does not prepare.
+	set, err := compliance.Load(ctx, q, u.FirmID, "form_numbers.income_tax_2025_from")
+	if err != nil {
+		return Statement{}, nil, err
+	}
+	var notes []string
+	var newFrom struct {
+		Date string `json:"date"`
+	}
+	v := set.On("form_numbers.income_tax_2025_from", end)
+	if v.Params == nil || json.Unmarshal(v.Params, &newFrom) != nil {
+		return Statement{}, nil, fmt.Errorf("%w: the date the Income-tax Act 2025 forms apply from is not entered (Settings, Compliance values)", ErrBadRequest)
+	}
+	from, err := time.Parse(time.DateOnly, newFrom.Date)
+	if err != nil {
+		return Statement{}, nil, err
+	}
 	var inQuarter []Deduction
+	old := 0
 	for _, d := range ds {
-		if !d.Date.After(end) {
+		switch {
+		case d.Date.After(end):
+		case d.Date.Before(from):
+			old++
+		default:
 			inQuarter = append(inQuarter, d)
 		}
+	}
+	if old > 0 {
+		notes = append(notes, fmt.Sprintf("%d deductions dated before %s are under the Income-tax Act 1961: they go in Form 26Q, which this app does not prepare.",
+			old, from.Format("02-01-2006")))
 	}
 	alloc, unpaid := Allocate(inQuarter, ps)
 	sections, err := sectionMap(ctx, q, companyID)
@@ -426,7 +457,7 @@ func build(ctx context.Context, q *dbgen.Queries, u auth.User, companyID int64, 
 			State: dd.State, Pincode: dd.Pincode, Email: dd.Email, Phone: dd.Phone, RespName: dd.RespName,
 			RespDesignation: dd.RespDesignation, RespPAN: dd.RespPAN, RespAddress: dd.RespAddress, RespState: dd.RespState,
 			RespPincode: dd.RespPincode, RespEmail: dd.RespEmail, RespPhone: dd.RespPhone, GSTIN: gstin},
-		Challans: challans, Lines: alloc, Section: func(guid string) string { return sections[guid] }}, unpaid, nil
+		Challans: challans, Lines: alloc, Notes: notes, Section: func(guid string) string { return sections[guid] }}, unpaid, nil
 }
 
 // deductorDetails reads the saved details, else prefills them from the company's details.

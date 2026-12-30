@@ -76,7 +76,7 @@ func loadAll(t *testing.T, q *dbgen.Queries, asOf time.Time) (*questionSet, map[
 	if err != nil {
 		t.Fatal(err)
 	}
-	ths, err := loadThresholds(ctx, q, asOf)
+	ths, err := loadThresholds(ctx, q, 0, asOf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,8 +154,8 @@ func TestHiddenQuestionsAwaitTheirGatingQuestion(t *testing.T) {
 
 func TestAThresholdWithoutAValueCannotDecide(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewOwner(t) // only the owner may change thresholds
-	if _, err := pool.Exec(ctx, `UPDATE thresholds SET value = NULL WHERE key = 'epf_employees_min'`); err != nil {
+	pool := dbtest.NewOwner(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO compliance_values (item_id, source) VALUES ('threshold.epf_employees_min', 'test: not entered')`); err != nil {
 		t.Fatal(err)
 	}
 	qs, ths, rules := loadAll(t, dbgen.New(pool), time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC))
@@ -174,8 +174,8 @@ func TestThresholdsFollowEffectiveDates(t *testing.T) {
 	ctx := context.Background()
 	pool := dbtest.NewOwner(t)
 	// A later value of the EPF threshold, in force from 1 April 2027.
-	if _, err := pool.Exec(ctx, `INSERT INTO thresholds (key, description, unit, value, effective_from, source)
-		VALUES ('epf_employees_min', 'EPF: employees, at least', 'count', 30, '2027-04-01', 'test')`); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO compliance_values (item_id, amount, effective_from, source)
+		VALUES ('threshold.epf_employees_min', 30, '2027-04-01', 'test')`); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -183,7 +183,7 @@ func TestThresholdsFollowEffectiveDates(t *testing.T) {
 		want int64
 	}{{"2027-03-31", 20}, {"2027-04-01", 30}} {
 		asOf, _ := time.Parse(time.DateOnly, c.asOf)
-		ths, err := loadThresholds(ctx, dbgen.New(pool), asOf)
+		ths, err := loadThresholds(ctx, dbgen.New(pool), 0, asOf)
 		if err != nil {
 			t.Fatal(err)
 		}
