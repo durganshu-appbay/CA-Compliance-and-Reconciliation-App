@@ -233,7 +233,7 @@ export type Finding = {
   affects: string[]
 }
 
-export type ReconPair = 'gstr1' | 'gstr2b' | 'gstr3b' | 'prepared_gstr1' | 'prepared_gstr3b' | 'liability' | 'tds_rates' | 'form168'
+export type ReconPair = 'gstr1' | 'gstr2b' | 'gstr3b' | 'prepared_gstr1' | 'prepared_gstr3b' | 'liability' | 'tds_rates' | 'form168' | 'itr6'
 
 export type RunWithFindings = {
   id: number
@@ -291,6 +291,7 @@ export type PortalRead = PortalReadBase &
     | { kind: 'gstr3b'; summary: Gstr3bSummary }
     | { kind: 'form26as'; summary: Form26asSummary }
     | { kind: 'salary_register'; summary: { employees: number; grossPaise: number } }
+    | { kind: 'itr'; summary: { assessmentYear: string; pan: string; rupees: Record<string, number> } }
     | { kind: 'not_read'; summary: { reason: string } }
   )
 

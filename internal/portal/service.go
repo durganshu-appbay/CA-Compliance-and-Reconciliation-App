@@ -36,6 +36,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal/form26as"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal/gstr2b"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal/gstr3b"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal/itr"
 )
 
 // Kinds of portal_reads.
@@ -45,6 +46,7 @@ const (
 	KindGSTR2B   = "gstr2b"
 	KindForm26AS = "form26as"
 	KindSalary   = "salary_register"
+	KindITR      = "itr"
 	KindNotRead  = "not_read"
 )
 
@@ -107,7 +109,19 @@ func (s *Service) Prepare(ctx context.Context, u auth.User, companyID int64, f d
 			return nil, refuse("This is not a salary register in the app's template: %s.", detail(err, payroll.ErrNotRegister))
 		}
 		return salaryReading{base, emps}, nil
-	case f.Code == "GSTR2B" || f.Code == "GST_FILED" || f.Code == "FORM168_AIS":
+	case f.Code == "ITR_FILED" && f.Type == "application/json":
+		r, err := itr.Parse(data)
+		if errors.Is(err, itr.ErrOtherForm) {
+			return notRead{base, "Only the ITR-6 (companies) is read; this return is stored, not read yet."}, nil
+		}
+		if err != nil {
+			return nil, refuse("This is not an ITR JSON file from the e-filing portal: %s.", detail(err, itr.ErrNotITR))
+		}
+		if r.FY != f.Period {
+			return nil, refuse("This ITR is for the financial year %s (AY %s), not %s.", r.FY, r.AssessmentYear, f.Period)
+		}
+		return itrReading{base, r}, nil
+	case f.Code == "GSTR2B" || f.Code == "GST_FILED" || f.Code == "FORM168_AIS" || f.Code == "ITR_FILED" || f.Code == "ANNUAL_FILED":
 		return notRead{base, whyNotRead(f)}, nil
 	}
 	return nil, nil
@@ -119,6 +133,10 @@ func whyNotRead(f documents.File) string {
 		return "Only the GSTR-2B JSON file is read."
 	case "GST_FILED":
 		return "Only the filed GSTR-1 JSON file and the filed GSTR-3B PDF are read."
+	case "ITR_FILED":
+		return "Only the ITR-6 JSON file is read."
+	case "ANNUAL_FILED":
+		return "Other annual forms are stored but not read yet."
 	default:
 		return "Only the Form 26AS or Form 168 text file is read; the AIS is not read yet."
 	}
@@ -393,6 +411,17 @@ func (g salaryReading) Save(ctx context.Context, tx pgx.Tx, fileID int64) error 
 			EsicReason: e.ESICReason}
 	}
 	_, err = q.InsertSalaryRows(ctx, rows)
+	return err
+}
+
+type itrReading struct {
+	reading
+	r itr.Return
+}
+
+func (g itrReading) Save(ctx context.Context, tx pgx.Tx, fileID int64) error {
+	_, err := g.save(ctx, dbgen.New(tx), tx, fileID, KindITR, "", g.r.PAN, map[string]any{
+		"assessmentYear": g.r.AssessmentYear, "pan": g.r.PAN, "rupees": g.r.Rupees})
 	return err
 }
 

@@ -3,7 +3,7 @@
 ## Current step
 
 Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
-green. 4a to 4h are merged; 4i (annual forms) is next. Step 3 (Spec 1) testing goes on.
+green. 4a to 4i are merged; 4j (web connector) is next. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
@@ -14,7 +14,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-28/29 4a Tally pull (PR #16); 4b portal uploads read on Documents, Portal data tab (PR #17)
 - 2026-12-29 4c GST forms (#18); 4d GST recon (#19); 4e liability ledger (#20); 4f TDS: Form 140,
   FVU check, rate check, Form 168 (#21); 4g payroll: salary register, EPF ECR, ESIC (#22)
-- 2026-12-30 4h push to Tally (#23): CA-only approve and push, XML preview, tag, log, re-pull, re-run
+- 2026-12-30 4h push to Tally (#23): CA-only approve and push, XML preview, tag, log, re-pull, re-run;
+  4i annual forms (#24): ITR-6 JSON read on upload, compared with the trial balance (pair itr6)
 
 ## In progress
 
@@ -23,7 +24,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 4i annual forms (ITR-6 JSON vs trial balance), then 4j connector, 4k LLM
+1. **Exact next step:** 4j web connector (Windows service, HTTPS), then 4k LLM client
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
@@ -39,8 +40,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - UI: own router, local Inter, shadcn; answers wait for Save; dates typed DD-MM-YYYY
 - Documents stored unencrypted during development (differs from plan 1.7); every role may upload;
   the folder's setup moves into the Windows installer (by hand until then, docs/documents.md)
-- Spec 2: order 4a pull, 4b uploads, 4c GST forms, 4d GST recon, 4e liability ledger, 4f TDS, 4g
-  payroll, 4h push, 4i annual forms, 4j web connector, 4k LLM; the plan's dependencies are approved
+- Spec 2 in the order 4a to 4k above (4j web connector, 4k LLM); the plan's dependencies approved
 - Spec 2 answers (2026-12-29): PR per sub-step merged on green; my tax values stored as data, marked
   needs CA check; Tally writes only to the test company; FVU and Java allowed; payroll from a
   salary-register template; a minimal CA-only push screen; LLM client tested on a fake; ITR JSON
@@ -48,19 +48,19 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   rewrites vouchers; revenue closes into Profit & Loss A/c yearly; [ASSUMPTION] any role may sync
 - 4a, TallyPrime 7.2: `&#4;` removed; SV dates ignored, so formula filters on the 1st of a month
   (Educational Mode); deletions raise the alteration number; GSTR-1 rate from the sales ledger
-- 4b: public layouts (GSTN sample GSTR-2B, open-source 26AS readers); invented test files; AIS
-  left out; [ASSUMPTION] GSTR-3B PDF by the notified form; files read on upload or refused
+- 4b: public layouts, invented test files, AIS left out; [ASSUMPTION] GSTR-3B PDF by notified form
 - 4c [ASSUMPTION]: GSTR-1 and GSTR-3B mappings in internal/forms (B2CL limit is data); 4(A) and
   4(D)(2) from the GSTR-2B summary; what the books cannot give is blank, entered by hand
 - 4d [ASSUMPTION]: purchase number = Tally reference; probable match = same supplier and amounts,
   numbers 50% alike; form_dependencies (data) says which forms a finding affects
 - 4e [ASSUMPTION]: rates in tax_rates (GST 18% a year, TDS 1.5% a month or part), due dates from
   due_date_rules; set-off by rule 88A; GST due = books' output less ITC; paid = payment vouchers
-- 4f: Form 140 layout from Protean's format v1.1 (22-07-2026); FVU 1.2 runs by command line (needs
-  Java, a desktop, CA_FVU_DIR); FVU makes the upload file only with the TAN's .csi from the portal
+- 4f: Form 140 from Protean's format v1.1; FVU 1.2 by command line (Java, CA_FVU_DIR; .csi needed)
 - 4f [ASSUMPTION]: section codes per TDS ledger chosen by a person; rates from memory (data)
 - 4h: entries on existing Tally ledgers only (no new masters); tag CA-PUSH-<id> in the narration;
   confirmed by Tally's master ID after a re-pull; Sales 4 of the test company is now Sales 8 in Tally
+- 4i [ASSUMPTION]: ITR-6 schema of AY 2026-27 (V1.0) for later years; revenue, purchases, PBT and
+  total assets from Tally's reserved groups; closing stock not in the books read; other ITRs stored
 - 4g [ASSUMPTION]: ECR 2.0 text layout and ESIC columns from public guides, not yet checked
   against EPFO's or ESIC's official file; EPF/EPS/ESI rates and ceilings from memory (data)
 

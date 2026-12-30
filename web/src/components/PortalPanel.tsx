@@ -21,12 +21,15 @@ const kindTitle: Record<PortalRead['kind'], string> = {
   gstr3b: 'Filed GSTR-3B',
   form26as: 'Annual tax statement',
   salary_register: 'Salary register',
+  itr: 'Filed ITR-6',
   not_read: 'Not read',
 }
 
+const yearlyCodes = new Set(['FORM168_AIS', 'ITR_FILED', 'ANNUAL_FILED'])
+
 // periodLabel shows "2026-04" as a month and "2025-26" as a financial year.
 function periodLabel(r: PortalRead): string {
-  return r.code === 'FORM168_AIS' ? `Financial year ${r.period}` : monthYear(r.period)
+  return yearlyCodes.has(r.code) ? `Financial year ${r.period}` : monthYear(r.period)
 }
 
 // PortalPanel is the Portal data tab: what was read from the portal downloads uploaded on the
@@ -67,6 +70,7 @@ export function PortalPanel({ companyId }: { companyId: number }) {
                 {plural(r.summary.employees, 'employee')}, gross wages {money(r.summary.grossPaise)}. The ECR and ESIC files are on the Payroll tab.
               </p>
             )}
+            {r.kind === 'itr' && <Itr summary={r.summary} />}
             {r.kind === 'not_read' && <p>This file is stored but not read. {r.summary.reason}</p>}
           </div>
         </Panel>
@@ -76,6 +80,36 @@ export function PortalPanel({ companyId }: { companyId: number }) {
 }
 
 const money = (p: number) => formatRupees(p)
+
+const itrLabels: Record<string, string> = {
+  revenue_from_operations: 'Revenue from operations',
+  purchases: 'Purchases',
+  profit_before_tax: 'Profit before tax',
+  total_assets: 'Total assets',
+}
+
+// Itr shows the figures read from a filed ITR-6 (whole rupees); the Reconciliation tab compares them with the books.
+function Itr({ summary }: { summary: { assessmentYear: string; pan: string; rupees: Record<string, number> } }) {
+  return (
+    <div className="grid gap-2">
+      <p>
+        Assessment year {summary.assessmentYear}, PAN {summary.pan}. Compared with the trial balance on the Reconciliation tab.
+      </p>
+      <Table data-testid="itr-figures">
+        <TableBody>
+          {Object.entries(itrLabels)
+            .filter(([k]) => k in summary.rupees)
+            .map(([k, label]) => (
+              <TableRow key={k}>
+                <TableCell>{label}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(summary.rupees[k] * 100)}</TableCell>
+              </TableRow>
+            ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
 
 function TaxCells({ t }: { t: PortalTaxes }) {
   return (

@@ -92,6 +92,7 @@ type TBRow struct {
 	Ledger       string    `json:"ledger"`
 	Group        string    `json:"group"`
 	PrimaryGroup string    `json:"primaryGroup"`
+	Revenue      bool      `json:"revenue"` // in a group Tally marks as revenue (profit and loss)
 	Opening      int64     `json:"opening"` // at the start of the year
 	Months       []TBMonth `json:"months"`
 }
@@ -114,19 +115,23 @@ func (s *Service) TrialBalance(ctx context.Context, u auth.User, companyID int64
 	if err := s.checkCompany(ctx, u, companyID); err != nil {
 		return TrialBalance{}, err
 	}
+	return TrialBalanceOf(ctx, dbgen.New(s.pool), u.FirmID, companyID, fyText)
+}
+
+// TrialBalanceOf is TrialBalance for a company already checked to be the firm's.
+func TrialBalanceOf(ctx context.Context, q *dbgen.Queries, firmID, companyID int64, fyText string) (TrialBalance, error) {
 	fy, err := ParseFY(fyText)
 	if err != nil {
 		return TrialBalance{}, err
 	}
-	q := dbgen.New(s.pool)
-	link, err := q.TallyLink(ctx, dbgen.TallyLinkParams{CompanyID: companyID, FirmID: u.FirmID})
+	link, err := q.TallyLink(ctx, dbgen.TallyLinkParams{CompanyID: companyID, FirmID: firmID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return TrialBalance{}, ErrNotLinked
 	}
 	if err != nil {
 		return TrialBalance{}, err
 	}
-	if err := s.checkYears(ctx, q, companyID, FYOf(link.BooksFrom.Time), fy); err != nil {
+	if err := checkYears(ctx, q, companyID, FYOf(link.BooksFrom.Time), fy); err != nil {
 		return TrialBalance{}, err
 	}
 	ledgers, err := q.BookLedgers(ctx, companyID)
@@ -148,8 +153,8 @@ func (s *Service) TrialBalance(ctx context.Context, u auth.User, companyID int64
 	rows := map[string]*TBRow{}
 	revenue := map[string]bool{}
 	for _, l := range ledgers {
-		rows[l.Name] = &TBRow{Ledger: l.Name, Group: l.Parent, PrimaryGroup: l.PrimaryGroup, Opening: l.OpeningPaise,
-			Months: make([]TBMonth, 12)}
+		rows[l.Name] = &TBRow{Ledger: l.Name, Group: l.Parent, PrimaryGroup: l.PrimaryGroup, Revenue: l.IsRevenue,
+			Opening: l.OpeningPaise, Months: make([]TBMonth, 12)}
 		revenue[l.Name] = l.IsRevenue
 	}
 	row := func(name string) *TBRow {
@@ -186,7 +191,7 @@ func (s *Service) TrialBalance(ctx context.Context, u auth.User, companyID int64
 }
 
 // checkYears returns ErrYearsMissing unless every year from first to fy had a full sync.
-func (s *Service) checkYears(ctx context.Context, q *dbgen.Queries, companyID int64, first, fy FY) error {
+func checkYears(ctx context.Context, q *dbgen.Queries, companyID int64, first, fy FY) error {
 	synced, err := q.SyncedYears(ctx, companyID)
 	if err != nil {
 		return err
