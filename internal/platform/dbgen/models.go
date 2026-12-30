@@ -522,6 +522,47 @@ type TallyPull struct {
 	VoucherCount int32
 }
 
+type TallyPush struct {
+	ID            int64
+	FirmID        int64
+	CompanyID     int64
+	FindingID     pgtype.Int8
+	VoucherType   string
+	VoucherDate   pgtype.Date
+	Reference     string
+	ReferenceDate pgtype.Date
+	PartyLedger   string
+	Narration     string
+	Status        string
+	ProposedBy    int64
+	ProposedAt    pgtype.Timestamptz
+	ApprovedBy    pgtype.Int8
+	ApprovedAt    pgtype.Timestamptz
+	TallyMasterID pgtype.Int8
+	VoucherGuid   pgtype.Text
+	SyncID        pgtype.Int8
+	RerunID       pgtype.Int8
+}
+
+type TallyPushLine struct {
+	ID          int64
+	PushID      int64
+	Position    int32
+	LedgerName  string
+	AmountPaise int64
+}
+
+type TallyPushLog struct {
+	ID      int64
+	FirmID  int64
+	PushID  int64
+	UserID  int64
+	At      pgtype.Timestamptz
+	Request string
+	Outcome string
+	Reply   string
+}
+
 type TallyStockItem struct {
 	ID        int64
 	FirmID    int64

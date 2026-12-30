@@ -9,11 +9,11 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: 'list',
-  use: { baseURL: 'http://localhost:8091', trace: 'retain-on-failure' },
+  use: { baseURL: 'http://127.0.0.1:8091', trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'go run ../tools/e2eserver',
-    url: 'http://localhost:8091/healthz',
+    url: 'http://127.0.0.1:8091/healthz',
     reuseExistingServer: false,
     timeout: 180_000,
     stdout: 'pipe',

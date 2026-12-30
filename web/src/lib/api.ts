@@ -389,6 +389,45 @@ export type PayrollMonth = {
   totals: Record<string, number>
 }
 
+// Push to Tally (plan 2.4). Line amounts are paise, debit negative and credit positive, as Tally signs them.
+export type PushLine = { ledger: string; paise: number }
+export type PushProposal = {
+  findingId: number | null
+  type: string
+  date: string
+  reference: string
+  referenceDate: string
+  party: string
+  narration: string
+  lines: PushLine[]
+}
+export type PushEntry = Omit<PushProposal, 'findingId'> & {
+  id: number
+  tag: string
+  findingId: number | null
+  status: 'proposed' | 'approved' | 'pushed' | 'confirmed' | 'discarded'
+  proposedBy: string
+  proposedAt: string
+  approvedBy: string
+  approvedAt: string | null
+  voucherGuid: string
+  rerunId: number | null
+  log: { at: string; user: string; outcome: 'created' | 'refused' | 'failed'; reply: string }[]
+}
+export type PushView = {
+  entries: PushEntry[]
+  ledgers: string[]
+  findings: { id: number; pair: string; gstin: string; period: string; message: string }[]
+  voucherTypes: string[]
+}
+export type PushResult = {
+  status: string
+  confirmed: boolean
+  sync: SyncResult | null
+  rerun: { runId: number; differences: number; closed: number } | null
+  findingClosed: boolean
+}
+
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -440,6 +479,12 @@ export const api = {
   liabilities: (companyId: number, fy: string, asOf: string) =>
     request<LiabilityView>('GET', `/companies/${companyId}/liabilities?fy=${fy}&asOf=${asOf}`),
   payroll: (id: number, period: string) => request<PayrollMonth>('GET', `/companies/${id}/payroll?period=${period}`),
+  pushView: (id: number) => request<PushView>('GET', `/companies/${id}/push`),
+  proposePush: (id: number, p: PushProposal) => request<{ id: number }>('POST', `/companies/${id}/push`, p),
+  pushPreview: (id: number, pushId: number) => request<{ xml: string }>('GET', `/companies/${id}/push/${pushId}/preview`),
+  approvePush: (id: number, pushId: number) => request<void>('POST', `/companies/${id}/push/${pushId}/approve`),
+  discardPush: (id: number, pushId: number) => request<void>('POST', `/companies/${id}/push/${pushId}/discard`),
+  sendPush: (id: number, pushId: number) => request<PushResult>('POST', `/companies/${id}/push/${pushId}/send`),
   payrollFileUrl: (id: number, period: string, file: 'ecr' | 'esic') => `/api/companies/${id}/payroll/${file}?period=${period}`,
   tdsSettings: (id: number, fy: string) => request<TdsSettings>('GET', `/companies/${id}/tds?fy=${fy}`),
   setTdsSection: (id: number, guid: string, section: string) =>

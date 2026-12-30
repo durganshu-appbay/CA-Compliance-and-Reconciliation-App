@@ -22,6 +22,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/push"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tds"
@@ -40,6 +41,7 @@ type Services struct {
 	Liability  *liability.Service
 	TDS        *tds.Service
 	Payroll    *payroll.Service
+	Push       *push.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -104,6 +106,12 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Get("/tds/statement", h.tdsStatement)
 				r.Get("/tds/statement/file", h.tdsStatementFile)
 				r.Post("/tds/statement/fvu", h.tdsValidate)
+				r.Get("/push", h.pushList)
+				r.Post("/push", h.pushPropose)
+				r.Get("/push/{pushID}/preview", h.pushPreview)
+				r.Post("/push/{pushID}/approve", h.pushApprove)
+				r.Post("/push/{pushID}/discard", h.pushDiscard)
+				r.Post("/push/{pushID}/send", h.pushSend)
 			})
 		})
 	})

@@ -22,6 +22,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database/dbtest"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/push"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/server"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/tally"
@@ -68,6 +69,7 @@ func newServerWithPool(t *testing.T, cfg config.Config) (http.Handler, *pgxpool.
 		Onboarding: onboarding.NewService(pool),
 		Documents:  docs,
 		Portal:     portalSvc,
+		Push:       push.NewService(pool, tally.NewService(pool, tally.NewClient(fake.URL)), recon.NewService(pool)),
 		Payroll:    payroll.NewService(pool),
 		TDS:        tds.NewService(pool, cfg.FVUDir),
 		Liability:  liability.NewService(pool),
