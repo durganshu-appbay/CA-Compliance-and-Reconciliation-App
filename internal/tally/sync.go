@@ -113,6 +113,7 @@ func Fetch(ctx context.Context, c *Client, company string, fy FY, after int64) (
 
 // OpenCompanies lists the companies open in TallyPrime, for choosing the one to link.
 func (s *Service) OpenCompanies(ctx context.Context, u auth.User, companyID int64) ([]Company, error) {
+	ctx = WithFirm(ctx, u.FirmID)
 	if err := s.checkCompany(ctx, u, companyID); err != nil {
 		return nil, err
 	}
@@ -122,6 +123,7 @@ func (s *Service) OpenCompanies(ctx context.Context, u auth.User, companyID int6
 // Link ties the company to a Tally company, chosen by its GUID among those open in Tally.
 // A company is linked once; every sync then checks that Tally has that company open.
 func (s *Service) Link(ctx context.Context, u auth.User, companyID int64, guid string) (Link, error) {
+	ctx = WithFirm(ctx, u.FirmID)
 	if err := s.checkCompany(ctx, u, companyID); err != nil {
 		return Link{}, err
 	}
@@ -186,6 +188,7 @@ type SyncResult struct {
 // Sync reads the linked Tally company's books for a financial year and stores them. u.ID is 0
 // for a scheduled sync. Every sync is recorded, a failed one with its error.
 func (s *Service) Sync(ctx context.Context, u auth.User, companyID int64, fyText, kind string) (SyncResult, error) {
+	ctx = WithFirm(ctx, u.FirmID)
 	if err := s.checkCompany(ctx, u, companyID); err != nil {
 		return SyncResult{}, err
 	}

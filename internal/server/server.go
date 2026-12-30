@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/connector"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
@@ -42,6 +43,10 @@ type Services struct {
 	TDS        *tds.Service
 	Payroll    *payroll.Service
 	Push       *push.Service
+	// Relay and Connectors are set in web mode only: the Tally connector on the office PC
+	// takes the firm's requests to TallyPrime from /api/connector.
+	Relay      *connector.Relay
+	Connectors *connector.Tokens
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -55,6 +60,10 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 	r.Route("/api", func(r chi.Router) {
 		r.Post("/login", h.login)
 		r.Post("/logout", h.logout)
+		if svc.Relay != nil && svc.Connectors != nil {
+			r.Get("/connector/next", h.connectorNext)
+			r.Post("/connector/answer/{id}", h.connectorAnswer)
+		}
 		r.Group(func(r chi.Router) {
 			r.Use(svc.Auth.RequireSession)
 			r.Get("/me", h.me)

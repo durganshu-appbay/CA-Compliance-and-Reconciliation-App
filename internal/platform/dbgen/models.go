@@ -202,6 +202,16 @@ type CompanySignatory struct {
 	DscExpiry  pgtype.Date
 }
 
+type ConnectorToken struct {
+	ID         int64
+	FirmID     int64
+	Name       string
+	TokenHash  []byte
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+	RevokedAt  pgtype.Timestamptz
+}
+
 type DocumentRequirement struct {
 	Code       string
 	Name       string
