@@ -85,7 +85,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 ## Layout
 
-Built so far: `cmd/server`, `cmd/tally-connector`, `internal/connector` (web-mode Tally relay), `internal/platform/{config,database,dbgen,auth,audit,money}`,
+Built so far: `cmd/server`, `cmd/tally-connector`, `internal/connector` (web-mode Tally relay), `internal/platform/{config,database,dbgen,auth,audit,money,llm}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
 `internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/payroll` (ECR, ESIC), `internal/push` (Tally push), `internal/annual` (ITR-6 vs trial balance), `internal/onboarding` (questions), `internal/documents` (uploads),
 `internal/portal` (portal downloads and the ITR read on upload), `internal/books` (books loader), `internal/forms/{gstr3b,prepare}`,
@@ -133,7 +133,9 @@ such as `6h`: a River job syncs every linked company's changes; off when unset),
 server: an absolute folder outside the repo for uploaded documents; see `docs/documents.md`), `CA_FVU_DIR` (optional: the folder
 of the government's TDS_STANDALONE_FVU_1.2.jar; Java on PATH; FVU tests run only when it is set).
 In web mode the server reaches Tally only through each firm's `tally-connector`, which reads
-`CA_APP_URL` (https://), `CA_CONNECTOR_TOKEN` and `CA_TALLY_URL`.
+`CA_APP_URL` (https://), `CA_CONNECTOR_TOKEN` and `CA_TALLY_URL`. `CA_LLM_URL` (optional; the
+vLLM server; off when unset), `CA_LLM_MODEL` (required with it) and `CA_LLM_API_KEY` turn on
+the model's suggestions; every call goes through `internal/platform/llm`, which masks first.
 Database tests need `CA_TEST_DATABASE_URL`: the owner role (CREATEDB, member of `ca_runtime`),
 connected to any database. Each test package creates and drops its own `ca_test_*` database and
 runs as `ca_runtime`, like the server. Tests fail, not skip, if it is unset.

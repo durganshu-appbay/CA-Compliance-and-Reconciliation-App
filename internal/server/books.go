@@ -129,7 +129,20 @@ func (h handlers) ledgerCategories(w http.ResponseWriter, r *http.Request) {
 		tallyError(w, r, err)
 		return
 	}
-	writeJSON(w, map[string]any{"ledgers": ledgers, "categories": options})
+	writeJSON(w, map[string]any{"ledgers": ledgers, "categories": options, "suggestions": h.Tally.SuggestionsOn()})
+}
+
+// suggestCategories queues the language model's suggestions for ledgers with no category.
+func (h handlers) suggestCategories(w http.ResponseWriter, r *http.Request) {
+	id, ok := companyID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.Tally.RequestSuggestions(r.Context(), auth.UserFrom(r.Context()), id); err != nil {
+		tallyError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent) // queued; the suggestions appear on the list when the job has run
 }
 
 func (h handlers) setLedgerCategory(w http.ResponseWriter, r *http.Request) {
@@ -162,7 +175,7 @@ func tallyError(w http.ResponseWriter, r *http.Request, err error) {
 		errors.Is(err, tally.ErrNoLedger):
 		http.Error(w, msg, http.StatusBadRequest)
 	case errors.Is(err, tally.ErrNotLinked), errors.Is(err, tally.ErrAlreadyLinked), errors.Is(err, tally.ErrLinkedElsewhere),
-		errors.Is(err, tally.ErrNeedFullSync), errors.Is(err, tally.ErrYearsMissing):
+		errors.Is(err, tally.ErrNeedFullSync), errors.Is(err, tally.ErrYearsMissing), errors.Is(err, tally.ErrNoLLM):
 		http.Error(w, msg, http.StatusConflict)
 	case errors.Is(err, tally.ErrUnreachable), errors.Is(err, tally.ErrNotOpen), strings.HasPrefix(err.Error(), "tally: "):
 		http.Error(w, msg, http.StatusBadGateway)

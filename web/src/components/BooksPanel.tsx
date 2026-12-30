@@ -345,6 +345,7 @@ function LedgersView({ companyId }: { companyId: number }) {
     mutationFn: ({ guid, category }: { guid: string; category: string }) => api.setLedgerCategory(companyId, guid, category),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ledgers', companyId] }),
   })
+  const suggest = useMutation({ mutationFn: () => api.suggestCategories(companyId) })
   if (list.isPending) return <LoadingRows label="Loading the ledgers" />
   if (list.isError) return <ErrorState message={errorText(list.error)} hint="" onRetry={() => list.refetch()} />
   const ledgers = [...list.data.ledgers].sort((a, b) => Number(a.category !== '') - Number(b.category !== '') || a.name.localeCompare(b.name))
@@ -358,6 +359,19 @@ function LedgersView({ companyId }: { companyId: number }) {
         Forms and checks read ledgers by these categories. Most come from the ledger's group in Tally; a person chooses the rest
         once. The rules need a CA check.
       </p>
+      {list.data.suggestions && open > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <Button variant="outline" onClick={() => suggest.mutate()} disabled={suggest.isPending}>
+            Suggest categories
+          </Button>
+          <span className="text-[13px] text-muted-foreground">
+            {suggest.isSuccess
+              ? 'Asked. Suggestions appear here in a minute; reload to see them.'
+              : 'The language model suggests a category for each ledger without one. Names, PANs, GSTINs and numbers are removed first; a person still chooses.'}
+          </span>
+          {suggest.isError && <span className="text-destructive">{errorText(suggest.error)}</span>}
+        </div>
+      )}
       {set.isError && (
         <p role="alert" className="mb-2 text-destructive">
           {errorText(set.error)}
@@ -395,6 +409,11 @@ function LedgersView({ companyId }: { companyId: number }) {
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {l.source === 'person' ? `Chosen by ${l.chosenBy}` : l.source === 'rule' ? "The ledger's group" : 'Needs a person to choose'}
+                {l.suggested && (
+                  <span className="block" data-testid="suggestion">
+                    Suggested: {list.data.categories.find((c) => c.code === l.suggested)?.label ?? l.suggested} (not chosen yet)
+                  </span>
+                )}
               </TableCell>
             </TableRow>
           ))}

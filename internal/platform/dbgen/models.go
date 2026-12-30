@@ -373,6 +373,16 @@ type LedgerCategoryRule struct {
 	Category     string
 }
 
+type LedgerCategorySuggestion struct {
+	ID          int64
+	FirmID      int64
+	CompanyID   int64
+	LedgerGuid  string
+	Category    string
+	Model       string
+	SuggestedAt pgtype.Timestamptz
+}
+
 type PortalRead struct {
 	ID         int64
 	FirmID     int64

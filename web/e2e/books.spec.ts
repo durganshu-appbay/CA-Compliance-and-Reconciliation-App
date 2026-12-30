@@ -34,6 +34,16 @@ test('Books: link Tally, sync, and read the trial balance, bills and ledger cate
   // One Duties & Taxes ledger matches no rule: a person chooses its category once.
   await page.getByRole('button', { name: 'Ledger categories' }).click()
   await expect(page.getByText('1 ledger needs a category.')).toBeVisible()
+  // The language model (a fake in the e2e server) suggests one; it is only a hint.
+  await page.getByRole('button', { name: 'Suggest categories' }).click()
+  await expect(page.getByText('Asked. Suggestions appear here')).toBeVisible()
+  const row = page.getByTestId('ledger-row').filter({ hasText: 'TDS Payable 194C' })
+  await expect(async () => {
+    await page.reload()
+    await page.getByRole('button', { name: 'Ledger categories' }).click()
+    await expect(row.getByTestId('suggestion')).toHaveText('Suggested: TDS (not chosen yet)', { timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(page.getByLabel('Category of TDS Payable 194C')).toHaveValue('')
   await page.getByLabel('Category of TDS Payable 194C').selectOption({ label: 'TDS' })
   await expect(page.getByText('Every ledger has a category.')).toBeVisible()
   await expect(page.getByTestId('ledger-row').filter({ hasText: 'TDS Payable 194C' })).toContainText('Chosen by E2E Test CA')

@@ -287,6 +287,8 @@ type LedgerCategory struct {
 	Category string `json:"category"` // "" when no rule matches and nobody has chosen one
 	Source   string `json:"source"`   // "person", "rule" or ""
 	ChosenBy string `json:"chosenBy"`
+	// Suggested is the language model's suggestion for a ledger with no category: a hint only.
+	Suggested string `json:"suggested"`
 }
 
 // CategoryOption is a category a person can choose.
@@ -305,6 +307,14 @@ func (s *Service) Ledgers(ctx context.Context, u auth.User, companyID int64) ([]
 	if err != nil {
 		return nil, nil, err
 	}
+	sugg, err := q.CategorySuggestions(ctx, companyID)
+	if err != nil {
+		return nil, nil, err
+	}
+	suggested := map[string]string{}
+	for _, s := range sugg {
+		suggested[s.LedgerGuid] = s.Category
+	}
 	out := make([]LedgerCategory, 0, len(rows))
 	for _, r := range rows {
 		c := LedgerCategory{GUID: r.Guid, Name: r.Name, Group: r.Parent}
@@ -313,6 +323,8 @@ func (s *Service) Ledgers(ctx context.Context, u auth.User, companyID int64) ([]
 			c.Category, c.Source, c.ChosenBy = r.Chosen, "person", r.ChosenBy
 		case r.ByRule != "":
 			c.Category, c.Source = r.ByRule, "rule"
+		default:
+			c.Suggested = suggested[r.Guid]
 		}
 		out = append(out, c)
 	}

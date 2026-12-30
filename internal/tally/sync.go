@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
@@ -38,6 +39,7 @@ const (
 type Service struct {
 	pool   *pgxpool.Pool
 	client *Client
+	jobs   *river.Client[pgx.Tx] // runs the language model's suggestions; nil when none is set up
 }
 
 func NewService(pool *pgxpool.Pool, client *Client) *Service {

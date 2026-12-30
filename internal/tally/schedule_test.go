@@ -44,7 +44,7 @@ func TestScheduledSyncReadsChangesForLinkedCompanies(t *testing.T) {
 func TestSchedulerRunsTheJobThroughRiver(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	client, err := tally.NewScheduler(e.pool, e.svc, time.Hour)
+	client, err := tally.NewScheduler(e.pool, e.svc, time.Hour, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

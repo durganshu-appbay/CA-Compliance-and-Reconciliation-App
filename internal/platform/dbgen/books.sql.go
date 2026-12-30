@@ -144,6 +144,35 @@ func (q *Queries) BookLedgers(ctx context.Context, companyID int64) ([]BookLedge
 	return items, nil
 }
 
+const categorySuggestions = `-- name: CategorySuggestions :many
+SELECT ledger_guid, category FROM ledger_category_suggestions WHERE company_id = $1
+`
+
+type CategorySuggestionsRow struct {
+	LedgerGuid string
+	Category   string
+}
+
+func (q *Queries) CategorySuggestions(ctx context.Context, companyID int64) ([]CategorySuggestionsRow, error) {
+	rows, err := q.db.Query(ctx, categorySuggestions, companyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CategorySuggestionsRow
+	for rows.Next() {
+		var i CategorySuggestionsRow
+		if err := rows.Scan(&i.LedgerGuid, &i.Category); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 type CreateBookBillRefsParams struct {
 	VoucherID    int64
 	LinePosition int32
@@ -511,6 +540,33 @@ func (q *Queries) MarkVoucherDeleted(ctx context.Context, arg MarkVoucherDeleted
 	return err
 }
 
+const partyNames = `-- name: PartyNames :many
+SELECT name FROM tally_ledgers
+WHERE company_id = $1 AND primary_group IN ('Sundry Debtors', 'Sundry Creditors') AND deleted_at IS NULL
+UNION SELECT legal_name FROM companies WHERE id = $1
+`
+
+// Names that must not reach the language model: the company's own, and its parties'.
+func (q *Queries) PartyNames(ctx context.Context, companyID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, partyNames, companyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recentSyncs = `-- name: RecentSyncs :many
 SELECT s.id, s.fy, s.kind, s.status, s.error, s.added, s.changed, s.deleted, s.started_at, s.finished_at,
        coalesce(u.name, '')::text AS started_by_name
@@ -570,6 +626,32 @@ func (q *Queries) RecentSyncs(ctx context.Context, arg RecentSyncsParams) ([]Rec
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveCategorySuggestion = `-- name: SaveCategorySuggestion :exec
+INSERT INTO ledger_category_suggestions (firm_id, company_id, ledger_guid, category, model)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (company_id, ledger_guid) DO UPDATE SET category = excluded.category, model = excluded.model,
+    suggested_at = now()
+`
+
+type SaveCategorySuggestionParams struct {
+	FirmID     int64
+	CompanyID  int64
+	LedgerGuid string
+	Category   string
+	Model      string
+}
+
+func (q *Queries) SaveCategorySuggestion(ctx context.Context, arg SaveCategorySuggestionParams) error {
+	_, err := q.db.Exec(ctx, saveCategorySuggestion,
+		arg.FirmID,
+		arg.CompanyID,
+		arg.LedgerGuid,
+		arg.Category,
+		arg.Model,
+	)
+	return err
 }
 
 const saveVoucherVersion = `-- name: SaveVoucherVersion :exec
