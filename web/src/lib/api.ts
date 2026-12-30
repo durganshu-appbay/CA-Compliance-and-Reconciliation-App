@@ -472,6 +472,23 @@ export type ComplianceProposal = {
 }
 export type Affected = { id: number; companyId: number; company: string; what: string; gstin: string; period: string }
 export type ComplianceImpact = { preparedForms: Affected[]; runs: Affected[]; views: string[] }
+
+// AI model settings (Settings, admin only). The API key is sent in only, never returned.
+export type LlmSettings = {
+  provider: string
+  url: string
+  model: string
+  enabled: boolean
+  keySaved: boolean
+  keyLast4: string
+  updatedBy: string
+  updatedAt: string
+  inUse: 'saved' | 'server' | 'off'
+  canSaveKey: boolean
+  offline: boolean
+  serverModel: string
+}
+export type LlmSettingsInput = { provider: string; url: string; model: string; enabled: boolean; key?: string }
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -497,6 +514,9 @@ export const api = {
   removeDocumentFile: (id: number, fileId: number) => request<void>('DELETE', `/companies/${id}/document-files/${fileId}`),
   people: () => request<Person[]>('GET', '/users'),
   states: () => request<State[]>('GET', '/gst-states'),
+  llmSettings: () => request<LlmSettings>('GET', '/settings/llm'),
+  saveLlmSettings: (s: LlmSettingsInput) => request<LlmSettings>('PUT', '/settings/llm', s),
+  testLlmSettings: () => request<{ ok: boolean; message: string }>('POST', '/settings/llm/test'),
   complianceValues: () => request<ComplianceItem[]>('GET', '/compliance-values'),
   complianceImpact: (p: ComplianceProposal) => request<ComplianceImpact>('POST', '/compliance-values/impact', p),
   proposeComplianceValue: (p: ComplianceProposal) =>

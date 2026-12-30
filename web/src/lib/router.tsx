@@ -1,6 +1,6 @@
 // A small router on the browser's History API: each page and tab has its own address, so
 // refresh, Back and Forward work. The Go server and the Vite dev server both answer any path
-// with the app. Paths: /companies, /companies/:id/:tab and /settings/compliance-values.
+// with the app. Paths: /companies, /companies/:id/:tab , /settings/compliance-values and /settings/ai-model.
 import { type AnchorHTMLAttributes, type MouseEvent, useSyncExternalStore } from 'react'
 
 const CHANGE = 'app:navigate'
@@ -92,6 +92,7 @@ export type Route =
   | { page: 'companies' }
   | { page: 'company'; id: number; tab: CompanyTab }
   | { page: 'compliance-values' }
+  | { page: 'ai-model' }
   | { page: 'not-found' }
 
 /** matchRoute reads a path; "/" and "/companies/:id" lead to their defaults. */
@@ -99,6 +100,7 @@ export function matchRoute(path: string): Route {
   const parts = path.split('/').filter(Boolean)
   if (parts.length === 0 || (parts.length === 1 && parts[0] === 'companies')) return { page: 'companies' }
   if (path === '/settings/compliance-values') return { page: 'compliance-values' }
+  if (path === '/settings/ai-model') return { page: 'ai-model' }
   if (parts[0] === 'companies' && /^\d+$/.test(parts[1] ?? '')) {
     const tab = (parts[2] ?? 'details') as CompanyTab
     if (parts.length <= 3 && companyTabs.includes(tab)) return { page: 'company', id: Number(parts[1]), tab }

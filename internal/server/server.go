@@ -19,6 +19,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/llmsettings"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
@@ -46,9 +47,10 @@ type Services struct {
 	Push       *push.Service
 	// Relay and Connectors are set in web mode only: the Tally connector on the office PC
 	// takes the firm's requests to TallyPrime from /api/connector.
-	Relay      *connector.Relay
-	Connectors *connector.Tokens
-	Compliance *compliance.Service
+	Relay       *connector.Relay
+	Connectors  *connector.Tokens
+	Compliance  *compliance.Service
+	LLMSettings *llmsettings.Service
 }
 
 // New returns the server's HTTP handler. static holds the built React app (index.html at its root).
@@ -73,6 +75,9 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 			r.Post("/companies", h.createCompany)
 			r.Get("/users", h.listPeople)
 			r.Get("/gst-states", h.listStates)
+			r.Get("/settings/llm", h.getLLMSettings)
+			r.Put("/settings/llm", h.saveLLMSettings)
+			r.Post("/settings/llm/test", h.testLLMSettings)
 			r.Get("/compliance-values", h.complianceValues)
 			r.Post("/compliance-values", h.complianceProposal)
 			r.Post("/compliance-values/impact", h.complianceImpact)

@@ -33,12 +33,12 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/llmsettings"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
-	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/push"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
@@ -232,36 +232,38 @@ func (p *program) Start(service.Service) error {
 		tallyClient = tally.NewClientWithHTTP("http://tally-connector", &http.Client{Transport: relay, Timeout: 5 * time.Minute})
 	}
 	tallySvc := tally.NewService(pool, tallyClient)
-	// River runs the scheduled sync and the language model's jobs, when either is set up.
-	ai := llm.New(p.cfg.LLMURL, p.cfg.LLMModel, p.cfg.LLMKey)
-	if p.cfg.TallySyncEvery > 0 || ai != nil {
-		if p.river, err = tally.NewScheduler(pool, tallySvc, p.cfg.TallySyncEvery, ai); err != nil {
-			return err
-		}
-		if err := p.river.Start(ctx); err != nil {
-			return err
-		}
-		slog.Info("background jobs on", "tallySyncEvery", p.cfg.TallySyncEvery, "llm", ai != nil)
+	// Each firm's AI model: its saved settings (Settings, AI model), else the CA_LLM_* variables.
+	llmSettings := llmsettings.NewService(pool, p.cfg.SecretBox, p.cfg.Mode == config.ModeOffline,
+		llmsettings.Fallback{URL: p.cfg.LLMURL, Model: p.cfg.LLMModel, Key: p.cfg.LLMKey})
+	// River runs the scheduled sync and the language model's jobs (a firm may turn its model on
+	// at any time, so it always runs).
+	if p.river, err = tally.NewScheduler(pool, tallySvc, p.cfg.TallySyncEvery, llmSettings.ClientFor); err != nil {
+		return err
 	}
+	if err := p.river.Start(ctx); err != nil {
+		return err
+	}
+	slog.Info("background jobs on", "tallySyncEvery", p.cfg.TallySyncEvery, "serverLLM", p.cfg.LLMURL != "", "secretKey", p.cfg.SecretBox != nil)
 	docs := documents.NewService(pool, store)
 	portalSvc := portal.NewService(pool)
 	docs.ReadWith(portalSvc) // portal downloads are read when uploaded
 	svc := server.Services{
-		Auth:       auth.NewService(pool, p.cfg.SessionTTL),
-		Companies:  companies.NewService(pool),
-		Tally:      tallySvc,
-		Recon:      recon.NewService(pool),
-		Onboarding: onboarding.NewService(pool),
-		Documents:  docs,
-		Portal:     portalSvc,
-		Compliance: compliance.NewService(pool),
-		Push:       push.NewService(pool, tallySvc, recon.NewService(pool)),
-		Payroll:    payroll.NewService(pool),
-		TDS:        tds.NewService(pool, p.cfg.FVUDir),
-		Liability:  liability.NewService(pool),
-		Prepare:    prepare.NewService(pool),
-		Relay:      relay,
-		Connectors: connectors,
+		Auth:        auth.NewService(pool, p.cfg.SessionTTL),
+		Companies:   companies.NewService(pool),
+		Tally:       tallySvc,
+		Recon:       recon.NewService(pool),
+		Onboarding:  onboarding.NewService(pool),
+		Documents:   docs,
+		Portal:      portalSvc,
+		LLMSettings: llmSettings,
+		Compliance:  compliance.NewService(pool),
+		Push:        push.NewService(pool, tallySvc, recon.NewService(pool)),
+		Payroll:     payroll.NewService(pool),
+		TDS:         tds.NewService(pool, p.cfg.FVUDir),
+		Liability:   liability.NewService(pool),
+		Prepare:     prepare.NewService(pool),
+		Relay:       relay,
+		Connectors:  connectors,
 	}
 	p.http = &http.Server{
 		Addr:              p.cfg.ListenAddr,

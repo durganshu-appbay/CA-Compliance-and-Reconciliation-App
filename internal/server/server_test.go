@@ -17,6 +17,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/forms/prepare"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/liability"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/llmsettings"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/onboarding"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/payroll"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
@@ -62,20 +63,23 @@ func newServerWithPool(t *testing.T, cfg config.Config) (http.Handler, *pgxpool.
 	docs := documents.NewService(pool, store)
 	portalSvc := portal.NewService(pool)
 	docs.ReadWith(portalSvc) // portal downloads are read when uploaded
+	llmSettings := llmsettings.NewService(pool, cfg.SecretBox, cfg.Mode != config.ModeWeb,
+		llmsettings.Fallback{URL: cfg.LLMURL, Model: cfg.LLMModel, Key: cfg.LLMKey})
 	return server.New(cfg, server.Services{
-		Auth:       svc,
-		Companies:  companies.NewService(pool),
-		Tally:      tally.NewService(pool, tally.NewClient(fake.URL)),
-		Recon:      recon.NewService(pool),
-		Onboarding: onboarding.NewService(pool),
-		Documents:  docs,
-		Portal:     portalSvc,
-		Compliance: compliance.NewService(pool),
-		Push:       push.NewService(pool, tally.NewService(pool, tally.NewClient(fake.URL)), recon.NewService(pool)),
-		Payroll:    payroll.NewService(pool),
-		TDS:        tds.NewService(pool, cfg.FVUDir),
-		Liability:  liability.NewService(pool),
-		Prepare:    prepare.NewService(pool),
+		Auth:        svc,
+		Companies:   companies.NewService(pool),
+		Tally:       tally.NewService(pool, tally.NewClient(fake.URL)),
+		Recon:       recon.NewService(pool),
+		Onboarding:  onboarding.NewService(pool),
+		Documents:   docs,
+		Portal:      portalSvc,
+		LLMSettings: llmSettings,
+		Compliance:  compliance.NewService(pool),
+		Push:        push.NewService(pool, tally.NewService(pool, tally.NewClient(fake.URL)), recon.NewService(pool)),
+		Payroll:     payroll.NewService(pool),
+		TDS:         tds.NewService(pool, cfg.FVUDir),
+		Liability:   liability.NewService(pool),
+		Prepare:     prepare.NewService(pool),
 	}, static), pool
 }
 

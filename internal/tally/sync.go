@@ -17,6 +17,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm"
 )
 
 var (
@@ -40,6 +41,7 @@ type Service struct {
 	pool   *pgxpool.Pool
 	client *Client
 	jobs   *river.Client[pgx.Tx] // runs the language model's suggestions; nil when none is set up
+	ai     llm.Source            // each firm's model client (saved settings, else CA_LLM_*)
 }
 
 func NewService(pool *pgxpool.Pool, client *Client) *Service {

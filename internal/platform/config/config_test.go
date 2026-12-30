@@ -78,3 +78,15 @@ func TestLoadLLMNeedsAModel(t *testing.T) {
 		t.Errorf("config %+v, %v", c, err)
 	}
 }
+
+func TestLoadSecretKey(t *testing.T) {
+	if c, err := load(env(nil)); err != nil || c.SecretBox != nil {
+		t.Errorf("unset: %v %v", c.SecretBox, err)
+	}
+	if c, err := load(env(map[string]string{"CA_SECRET_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})); err != nil || c.SecretBox == nil {
+		t.Errorf("32 bytes: %v", err)
+	}
+	if _, err := load(env(map[string]string{"CA_SECRET_KEY": "too-short"})); err == nil {
+		t.Error("a bad key was accepted")
+	}
+}

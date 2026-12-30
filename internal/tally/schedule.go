@@ -59,11 +59,11 @@ func (s *Service) SyncAllChanges(ctx context.Context, now time.Time) error {
 // every is not 0, and the language model's jobs when ai is not nil (then svc queues them). It
 // runs on the server's pool; River's tables are created by the migrations. With several
 // servers, River's leader election runs each scheduled job once.
-func NewScheduler(pool *pgxpool.Pool, svc *Service, every time.Duration, ai *llm.Client) (*river.Client[pgx.Tx], error) {
+func NewScheduler(pool *pgxpool.Pool, svc *Service, every time.Duration, ai llm.Source) (*river.Client[pgx.Tx], error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &ScheduledSyncWorker{svc: svc})
 	if ai != nil {
-		river.AddWorker(workers, &SuggestCategoriesWorker{svc: svc, llm: ai})
+		river.AddWorker(workers, &SuggestCategoriesWorker{svc: svc, ai: ai})
 	}
 	var periodic []*river.PeriodicJob
 	if every > 0 {
@@ -78,7 +78,7 @@ func NewScheduler(pool *pgxpool.Pool, svc *Service, every time.Duration, ai *llm
 		Logger:       slog.Default(),
 	})
 	if err == nil && ai != nil {
-		svc.UseJobs(client)
+		svc.UseJobs(client, ai)
 	}
 	return client, err
 }

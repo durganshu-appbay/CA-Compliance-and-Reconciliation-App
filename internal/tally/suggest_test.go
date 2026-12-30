@@ -54,7 +54,8 @@ func TestSuggestedCategoriesComeThroughTheQueueMasked(t *testing.T) {
 	model := &fakeModel{}
 	srv := httptest.NewServer(model)
 	defer srv.Close()
-	client, err := tally.NewScheduler(e.pool, e.svc, 0, llm.New(srv.URL, "test-model", ""))
+	fixed := llm.New(srv.URL, "test-model", "")
+	client, err := tally.NewScheduler(e.pool, e.svc, 0, func(context.Context, int64) (*llm.Client, error) { return fixed, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
