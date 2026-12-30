@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/money"
@@ -71,10 +70,11 @@ func roundRupee(p money.Paise) money.Paise {
 
 // FVUResult is what the government's File Validation Utility said about a file.
 type FVUResult struct {
-	Valid  bool     `json:"valid"`  // FVU made the upload file
-	Errors []string `json:"errors"` // each line of FVU's error file
-	Note   string   `json:"note"`   // when FVU found no error but made no upload file
-	Upload []byte   `json:"-"`      // the .fvu upload file, when valid
+	Valid   bool       `json:"valid"`   // FVU made the upload file
+	Errors  []FVUError `json:"errors"`  // each line of FVU's error file
+	Note    string     `json:"note"`    // when FVU found no error but made no upload file
+	Missing string     `json:"missing"` // what is missing (the challan file) and how to get it
+	Upload  []byte     `json:"-"`       // the .fvu upload file, when valid
 }
 
 // ErrNoFVU means FVU is not set up (CA_FVU_DIR).
@@ -141,13 +141,7 @@ wait:
 		}
 	}
 	if errs, err := os.ReadFile(filepath.Join(work, "FORM140.err")); err == nil {
-		var lines []string
-		for _, l := range strings.Split(strings.ReplaceAll(string(errs), "\r\n", "\n"), "\n") {
-			if strings.TrimSpace(l) != "" {
-				lines = append(lines, strings.TrimSpace(l))
-			}
-		}
-		return FVUResult{Errors: lines}, nil
+		return FVUResult{Errors: parseFVUErrors(string(errs))}, nil
 	}
 	upload, err := os.ReadFile(filepath.Join(work, "FORM140.fvu"))
 	if err != nil {

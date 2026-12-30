@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { PortalResult } from '@/components/PortalResult'
 import { ErrorState, LoadingRows, Panel } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { api } from '@/lib/api'
+import { type EsicTemplate, FieldErrors, api, sendFile } from '@/lib/api'
+import { selectClass } from '@/lib/styles'
 import { formatRupees } from '@/lib/money'
 
 // rupees shows whole rupees (the ECR's unit) by splitting digits.
@@ -15,6 +17,7 @@ const rupees = (n: number) => formatRupees(n * 100).replace(/\.00$/, '')
 export function PayrollPanel({ companyId }: { companyId: number }) {
   const [month, setMonth] = useState('')
   const q = useQuery({ queryKey: ['payroll', companyId, month], queryFn: () => api.payroll(companyId, month), enabled: !!month, retry: false })
+  const template = useQuery({ queryKey: ['esic-template', companyId], queryFn: () => api.esicTemplate(companyId) })
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end gap-4 rounded-lg border bg-card px-4 py-3">
@@ -79,6 +82,7 @@ export function PayrollPanel({ companyId }: { companyId: number }) {
                   ))}
                 </TableBody>
               </Table>
+              <PortalResult companyId={companyId} kind="ecr" period={month} />
             </div>
           </Panel>
           <Panel
@@ -86,12 +90,16 @@ export function PayrollPanel({ companyId }: { companyId: number }) {
             aside={`Employee ${formatRupees(q.data.totals.esicEmployee ?? 0)} · employer ${formatRupees(q.data.totals.esicEmployer ?? 0)}`}
           >
             <div className="grid gap-3 p-4">
-              <p className="text-muted-foreground">The ESIC portal takes Excel 97-2003: open the file and save it as .xls before uploading.</p>
-              <div>
-                <Button asChild variant="outline">
-                  <a href={api.payrollFileUrl(companyId, month, 'esic')}>Download ESIC file</a>
-                </Button>
-              </div>
+              <EsicTemplatePanel companyId={companyId} />
+              {template.data && (!template.data.fileName || template.data.confirmed) && (
+                <div>
+                  <Button asChild variant="outline">
+                    <a href={api.payrollFileUrl(companyId, month, 'esic')}>
+                      {template.data.fileName ? 'Download the filled ESIC template' : 'Download ESIC file'}
+                    </a>
+                  </Button>
+                </div>
+              )}
               <Table data-testid="esic">
                 <TableHeader>
                   <TableRow>
@@ -118,10 +126,116 @@ export function PayrollPanel({ companyId }: { companyId: number }) {
                   ))}
                 </TableBody>
               </Table>
+              <PortalResult companyId={companyId} kind="esic" period={month} />
             </div>
           </Panel>
         </>
       )}
+    </div>
+  )
+}
+
+// EsicTemplatePanel takes the ESIC portal's current blank template: its columns are matched to the
+// app's values once, confirmed by a person, and a copy is filled each month. A template with other
+// columns is matched again. Without one, the app's own layout is used.
+function EsicTemplatePanel({ companyId }: { companyId: number }) {
+  const queryClient = useQueryClient()
+  const t = useQuery({ queryKey: ['esic-template', companyId], queryFn: () => api.esicTemplate(companyId) })
+  const [fields, setFields] = useState<string[] | null>(null)
+  const [error, setError] = useState('')
+  const refresh = (v: EsicTemplate) => {
+    queryClient.setQueryData(['esic-template', companyId], v)
+    setFields(null)
+    setError('')
+  }
+  const fail = (e: Error) => setError(e instanceof FieldErrors ? Object.values(e.errors).join(' ') : e.message)
+  const upload = useMutation({
+    mutationFn: (file: File) => sendFile(`/companies/${companyId}/payroll/esic-template`, file, () => {}) as unknown as Promise<EsicTemplate>,
+    onSuccess: refresh,
+    onError: fail,
+  })
+  const confirm = useMutation({
+    mutationFn: (v: { fingerprint: string; fields: string[] }) => api.matchEsicTemplate(companyId, v.fingerprint, v.fields),
+    onSuccess: refresh,
+    onError: fail,
+  })
+  if (!t.data) return null
+  const v = t.data
+  const current = fields ?? v.confirmed ?? v.suggested
+  return (
+    <div className="grid gap-2 rounded-md border px-3 py-2" data-testid="esic-template">
+      {v.fileName ? (
+        <p>
+          ESIC template: {v.fileName}.{' '}
+          {v.confirmed
+            ? `Columns confirmed by ${v.confirmedBy}; each month's file is a filled copy of it.`
+            : 'Check which column is which, then confirm: the file is made only after that.'}
+        </p>
+      ) : (
+        <p className="text-muted-foreground">
+          Upload the ESIC portal's current blank monthly contribution template (saved as .xlsx) to fill it each month.
+          Without it, the app's own layout is used: open that file and save it as .xls before uploading to the portal.
+        </p>
+      )}
+      <Input
+        type="file"
+        accept=".xlsx"
+        aria-label="Upload the ESIC template"
+        className="w-80"
+        disabled={upload.isPending}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) upload.mutate(file)
+          e.target.value = ''
+        }}
+      />
+      {v.fileName && (!v.confirmed || fields) && (
+        <div className="grid gap-2">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Template column</TableHead>
+                <TableHead>The app fills it with</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {v.headers.map((h, i) => (
+                <TableRow key={`${i}-${h}`}>
+                  <TableCell>{h || `(column ${i + 1}, no header)`}</TableCell>
+                  <TableCell>
+                    <select
+                      aria-label={`Field for column ${h || i + 1}`}
+                      className={selectClass}
+                      value={current[i] ?? ''}
+                      onChange={(e) => setFields(current.map((f, j) => (j === i ? e.target.value : f)))}
+                    >
+                      <option value="">Leave empty</option>
+                      {v.fields.map((f) => (
+                        <option key={f.key} value={f.key}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <div>
+            <Button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ fingerprint: v.fingerprint, fields: current })}>
+              Confirm the columns
+            </Button>
+          </div>
+        </div>
+      )}
+      {v.confirmed && !fields && (
+        <div>
+          <Button type="button" size="sm" variant="outline" onClick={() => setFields(v.confirmed)}>
+            Change the columns
+          </Button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-destructive">{error}</p>}
     </div>
   )
 }

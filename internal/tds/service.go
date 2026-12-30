@@ -5,18 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/books"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/companies"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/compliance"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/documents"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/audit"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
@@ -35,6 +39,7 @@ var quarterRe = regexp.MustCompile(`^Q[1-4]$`)
 type Service struct {
 	pool   *pgxpool.Pool
 	fvuDir string
+	docs   *documents.Service
 }
 
 func NewService(pool *pgxpool.Pool, fvuDir string) *Service {
@@ -285,6 +290,8 @@ type StatementView struct {
 	Quarter  string          `json:"quarter"`
 	Problems []string        `json:"problems"`
 	Notes    []string        `json:"notes"`
+	CSI      *CSIFile        `json:"csi"` // the quarter's challan file; nil: not uploaded
+	HowToCSI string          `json:"howToCsi"`
 	Lines    []StatementLine `json:"lines"`
 	Unpaid   []StatementLine `json:"unpaid"` // deductions of the quarter not yet paid by a challan
 	Ready    bool            `json:"ready"`
@@ -313,7 +320,10 @@ func (s *Service) Statement(ctx context.Context, u auth.User, companyID int64, f
 	if err != nil {
 		return StatementView{}, "", err
 	}
-	v := StatementView{FY: fy, Quarter: quarter, Problems: nonNil(st.Problems()), Notes: nonNil(st.Notes)}
+	v := StatementView{FY: fy, Quarter: quarter, Problems: nonNil(st.Problems()), Notes: nonNil(st.Notes), HowToCSI: HowToGetCSI}
+	if v.CSI, err = currentCSI(ctx, q, u, companyID, fy, quarter); err != nil {
+		return StatementView{}, "", err
+	}
 	for _, l := range st.Lines {
 		v.Lines = append(v.Lines, line(l.Deduction, l.Tax, st.Section(l.Deduction.LedgerGUID), l.Payment.Voucher))
 	}
@@ -345,22 +355,91 @@ func (s *Service) File(ctx context.Context, u auth.User, companyID int64, fy, qu
 	return text, nil
 }
 
-// Validate runs FVU on a quarter's Form 140, with the TAN's challan file (.csi) when given.
-func (s *Service) Validate(ctx context.Context, u auth.User, companyID int64, fy, quarter string, csi []byte) (FVUResult, error) {
+// UseDocuments gives the service the uploaded documents, where each quarter's challan file (.csi)
+// is kept.
+func (s *Service) UseDocuments(d *documents.Service) *Service {
+	s.docs = d
+	return s
+}
+
+// CSIFile is the quarter's uploaded challan file (.csi).
+type CSIFile struct {
+	FileID     int64     `json:"fileId"`
+	Name       string    `json:"name"`
+	UploadedBy string    `json:"uploadedBy"`
+	UploadedAt time.Time `json:"uploadedAt"`
+}
+
+// CSIPeriod is the period a quarter's challan file is stored under: the quarter's first month.
+func CSIPeriod(fyText, quarter string) (string, error) {
+	fy, err := tally.ParseFY(fyText)
+	if err != nil || !quarterRe.MatchString(quarter) {
+		return "", fmt.Errorf("%w: choose a year such as 2026-27 and a quarter Q1 to Q4", ErrBadRequest)
+	}
+	return fy.Start.AddDate(0, 3*int(quarter[1]-'1'), 0).Format("2006-01"), nil
+}
+
+func currentCSI(ctx context.Context, q *dbgen.Queries, u auth.User, companyID int64, fy, quarter string) (*CSIFile, error) {
+	period, err := CSIPeriod(fy, quarter)
+	if err != nil {
+		return nil, err
+	}
+	r, err := q.CurrentCSIFile(ctx, dbgen.CurrentCSIFileParams{CompanyID: companyID, FirmID: u.FirmID, Period: pgtype.Text{String: period, Valid: true}})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &CSIFile{FileID: r.ID, Name: r.OriginalName, UploadedBy: r.UploadedByName, UploadedAt: r.UploadedAt.Time}, nil
+}
+
+// Validate runs FVU on a quarter's Form 140 with the quarter's uploaded challan file (.csi),
+// passed to FVU unchanged. Without one, FVU still checks the file, and the result says what is
+// missing and how to download it.
+func (s *Service) Validate(ctx context.Context, u auth.User, companyID int64, fy, quarter string) (FVUResult, error) {
 	text, err := s.File(ctx, u, companyID, fy, quarter)
 	if err != nil {
 		return FVUResult{}, err
 	}
+	csi, err := currentCSI(ctx, dbgen.New(s.pool), u, companyID, fy, quarter)
+	if err != nil {
+		return FVUResult{}, err
+	}
 	csiPath := ""
-	if len(csi) > 0 {
-		f, err := writeTemp("challans-*.csi", csi)
+	if csi != nil && s.docs != nil {
+		_, rc, err := s.docs.Open(ctx, u, companyID, csi.FileID)
 		if err != nil {
 			return FVUResult{}, err
 		}
-		defer removeTemp(f)
-		csiPath = f
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			return FVUResult{}, err
+		}
+		// FVU allows a name of at most 25 characters; the file's own name (TAN and date) is kept.
+		name := filepath.Base(csi.Name)
+		if len(name) > 25 || !strings.HasSuffix(strings.ToLower(name), ".csi") {
+			name = "challans.csi"
+		}
+		dir, err := os.MkdirTemp("", "ca-csi-*")
+		if err != nil {
+			return FVUResult{}, err
+		}
+		defer func() { _ = os.RemoveAll(dir) }()
+		csiPath = filepath.Join(dir, name)
+		if err := os.WriteFile(csiPath, data, 0o600); err != nil {
+			return FVUResult{}, err
+		}
 	}
-	return RunFVU(ctx, s.fvuDir, text, csiPath)
+	res, err := RunFVU(ctx, s.fvuDir, text, csiPath)
+	if err != nil {
+		return FVUResult{}, err
+	}
+	if csi == nil {
+		res.Missing = "No challan file (.csi) is uploaded for " + quarter + " " + fy + ". " + HowToGetCSI
+	}
+	return res, nil
 }
 
 // build assembles a quarter's statement from the books and the details entered.
@@ -620,17 +699,3 @@ func nonNil[T any](s []T) []T {
 	}
 	return s
 }
-
-func writeTemp(pattern string, data []byte) (string, error) {
-	f, err := os.CreateTemp("", pattern)
-	if err != nil {
-		return "", err
-	}
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return "", err
-	}
-	return f.Name(), f.Close()
-}
-
-func removeTemp(path string) { _ = os.Remove(path) }

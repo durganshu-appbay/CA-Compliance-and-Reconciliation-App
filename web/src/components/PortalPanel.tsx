@@ -1,4 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { ErrorState, LoadingRows, Panel } from '@/components/States'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -9,11 +12,13 @@ import {
   type Gstr3bSummary,
   type PortalRead,
   type PortalTaxes,
+  FieldErrors,
   api,
 } from '@/lib/api'
 import { formatDate, monthYear } from '@/lib/dates'
 import { Link, companyPath } from '@/lib/router'
-import { formatRupees } from '@/lib/money'
+import { formatRupees, parsePaise } from '@/lib/money'
+import { selectClass } from '@/lib/styles'
 
 const kindTitle: Record<PortalRead['kind'], string> = {
   gstr2b: 'GSTR-2B',
@@ -63,6 +68,7 @@ export function PortalPanel({ companyId }: { companyId: number }) {
             {r.pan && <p className="text-muted-foreground">PAN {r.pan}</p>}
             {r.kind === 'gstr2b' && <Gstr2b summary={r.summary} />}
             {r.kind === 'gstr1' && <Gstr1 summary={r.summary} />}
+            {r.kind === 'gstr3b' && <Gstr3bCheckSection companyId={companyId} read={r} />}
             {r.kind === 'gstr3b' && <Gstr3b summary={r.summary} />}
             {r.kind === 'form26as' && <Form26as summary={r.summary} />}
             {r.kind === 'salary_register' && (
@@ -342,4 +348,127 @@ function Form26as({ summary }: { summary: Form26asSummary }) {
 // plural writes a count with its noun: "1 group", "2 groups".
 function plural(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`
+}
+
+const originText = { read: 'read', corrected: 'corrected', typed: 'typed' } as const
+
+// Gstr3bCheckSection: the figures read from a filed GSTR-3B PDF are checked by a person beside
+// the PDF before reconciliation uses them; when the layout was not recognised, they are typed in.
+// Each figure is recorded as read, corrected or typed.
+function Gstr3bCheckSection({ companyId, read }: { companyId: number; read: Extract<PortalRead, { kind: 'gstr3b' }> }) {
+  const [open, setOpen] = useState(false)
+  const c = read.check
+  return (
+    <div className="grid gap-2" data-testid="gstr3b-check">
+      {read.summary.notRecognised && (
+        <p className="rounded-md border border-caution-line bg-caution-soft px-3 py-2">
+          The PDF's layout was not recognised ({read.summary.notRecognised}). Type the figures in from the PDF.
+        </p>
+      )}
+      <p>
+        {c
+          ? `Checked by ${c.checkedBy} on ${formatDate(c.checkedAt.slice(0, 10))} for GSTIN ${c.gstin}: ${c.read} as read, ${c.corrected} corrected, ${c.typed} typed.`
+          : 'Not checked yet: reconciliation uses these figures only after a person checks them against the PDF.'}
+      </p>
+      <div>
+        <Button type="button" variant="outline" onClick={() => setOpen(!open)}>
+          {open ? 'Close the check' : read.summary.notRecognised && !c ? 'Type the figures in' : 'Check the figures beside the PDF'}
+        </Button>
+      </div>
+      {open && <Gstr3bCheckForm companyId={companyId} read={read} onDone={() => setOpen(false)} />}
+    </div>
+  )
+}
+
+function Gstr3bCheckForm({ companyId, read, onDone }: { companyId: number; read: Extract<PortalRead, { kind: 'gstr3b' }>; onDone: () => void }) {
+  const queryClient = useQueryClient()
+  const start = read.check?.cells ?? read.summary.cells
+  const key = (c: Gstr3bCell) => `${c.table}|${c.row}|${c.column}|${c.place ?? ''}`
+  const readValue = new Map(read.summary.cells.map((c) => [key(c), c.paise]))
+  const [text, setText] = useState<Record<string, string>>(() =>
+    Object.fromEntries(start.map((c) => [key(c), c.paise === null ? '' : formatRupees(c.paise).replace('₹', '')])),
+  )
+  const company = useQuery({ queryKey: ['company', companyId], queryFn: () => api.companyDetails(companyId), enabled: !read.gstin })
+  const [gstin, setGstin] = useState(read.check?.gstin ?? '')
+  const [error, setError] = useState('')
+  const save = useMutation({
+    mutationFn: (cells: Gstr3bCell[]) => api.checkGstr3b(companyId, read.id, { gstin, cells }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['portal', companyId] })
+      onDone()
+    },
+    onError: (e) => setError(e instanceof FieldErrors ? Object.values(e.errors).join(' ') : e.message),
+  })
+  const submit = () => {
+    const cells: Gstr3bCell[] = []
+    for (const c of read.summary.cells) {
+      const t = (text[key(c)] ?? '').trim()
+      const paise = t === '' ? null : parsePaise(t)
+      if (t !== '' && (paise === null || paise < 0)) {
+        setError(`${tableTitle[c.table] ?? c.table}, ${c.label || c.row}, ${columnName[c.column] ?? c.column}: enter rupees such as 1,000.00, or leave it empty.`)
+        return
+      }
+      cells.push({ ...c, paise })
+    }
+    setError('')
+    save.mutate(cells)
+  }
+  const tables = [...new Set(read.summary.cells.map((c) => c.table))]
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <iframe
+        title="The filed GSTR-3B PDF"
+        src={`/api/companies/${companyId}/document-files/${read.documentId}/content`}
+        className="h-[75vh] w-full rounded-md border"
+      />
+      <form className="grid max-h-[75vh] content-start gap-3 overflow-y-auto pr-1" onSubmit={(e) => { e.preventDefault(); submit() }} aria-label="Check the GSTR-3B figures">
+        {!read.gstin && (
+          <label className="grid gap-1.5">
+            <span className="font-medium">GSTIN of this return</span>
+            <select className={selectClass} value={gstin} onChange={(e) => setGstin(e.target.value)} aria-label="GSTIN of this return">
+              <option value="">Select…</option>
+              {company.data?.gstins.map((g) => (
+                <option key={g.gstin} value={g.gstin}>
+                  {g.gstin}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {tables.map((t) => (
+          <fieldset key={t} className="grid gap-1.5">
+            <legend className="text-sm font-semibold">{tableTitle[t] ?? t}</legend>
+            {read.summary.cells
+              .filter((c) => c.table === t)
+              .map((c) => {
+                const k = key(c)
+                const was = readValue.get(k) ?? null
+                const now = (text[k] ?? '').trim() === '' ? null : parsePaise(text[k])
+                const origin = was === null ? (now === null ? '' : originText.typed) : now === was ? originText.read : originText.corrected
+                const label = `${c.label || c.row}${c.place ? ` · ${c.place}` : ''} — ${columnName[c.column] ?? c.column}`
+                return (
+                  <label key={k} className="grid grid-cols-[1fr_9rem_5rem] items-center gap-2 text-[13px]">
+                    <span>{label}</span>
+                    <Input
+                      aria-label={`${t} ${label}`}
+                      inputMode="decimal"
+                      value={text[k] ?? ''}
+                      className={was === null && now === null ? 'bg-caution-soft text-right' : 'text-right'}
+                      onChange={(e) => setText({ ...text, [k]: e.target.value })}
+                    />
+                    <span className="text-muted-foreground">{origin}</span>
+                  </label>
+                )
+              })}
+          </fieldset>
+        ))}
+        {error && <p role="alert" className="text-destructive">{error}</p>}
+        <div className="sticky bottom-0 bg-card py-2">
+          <Button type="submit" disabled={save.isPending}>
+            Save the checked figures
+          </Button>
+        </div>
+      </form>
+    </div>
+  )
 }

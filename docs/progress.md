@@ -3,7 +3,7 @@
 ## Current step
 
 Step 4 of 6 (Spec 2) is built (PRs #16 to #26). Follow-ups from your answers of 2026-12-30, three PRs:
-A compliance values page (#27), B AI model settings page (this PR), C files users upload. Spec 3 waits.
+A compliance values (#27), B AI model settings (#28), C files users upload (this PR). Spec 3 waits.
 
 ## Done
 
@@ -14,6 +14,8 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   4g payroll, 4h push to Tally, 4i ITR-6, 4j web connector, 4k LLM client (#16 to #26)
 - 2026-12-30 A compliance values page (#27): dated per firm, value in force on the date, recalc marks;
   B AI model page (admin): key sealed with CA_SECRET_KEY, never returned or logged, URL rules, test
+  C: GSTR-3B figures checked beside the PDF (read/corrected/typed); .csi per quarter, FVU in plain words;
+  ESIC template matched once and filled; "Accepted by portal / Rejected" for ECR, ESIC, TDS
 
 ## In progress
 
@@ -22,7 +24,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** PR C (files users upload); a CA works through
+1. **Exact next step:** your review of A to C; a CA works through
    "Needs CA check" and "Not entered" on the Compliance values page
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
@@ -45,22 +47,20 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   needs CA check; Tally writes only to the test company; FVU and Java allowed; payroll from a
   salary-register template; a minimal CA-only push screen; LLM client tested on a fake; ITR JSON
 - 4a: one Tally company per app company; full sync rewrites vouchers; [ASSUMPTION] any role syncs
-- 4a, TallyPrime 7.2: `&#4;` removed; SV dates ignored, so formula filters on the 1st of a month
-  (Educational Mode); deletions raise the alteration number; GSTR-1 rate from the sales ledger
-- 4b: public layouts, invented test files, AIS left out; [ASSUMPTION] GSTR-3B PDF by notified form
+- 4a, TallyPrime 7.2: `&#4;` removed; month filters on the 1st (Educational Mode); GSTR-1 rate per ledger
+- 4b: public layouts, invented test files, AIS left out; GSTR-3B PDF read, then checked by a person
 - 4c [ASSUMPTION]: form mappings in internal/forms; 4(A), 4(D)(2) from GSTR-2B; blanks by hand
 - 4d [ASSUMPTION]: purchase number = Tally reference; probable match = same amounts, numbers 50% alike
 - 4e [ASSUMPTION]: set-off by rule 88A; paid = payment vouchers
 - 4f: Form 140 from Protean's format v1.1; FVU 1.2 by command line (Java, CA_FVU_DIR; .csi needed)
 - 4f [ASSUMPTION]: section codes per TDS ledger chosen by a person; rates from memory (data)
-- 4h: entries on existing Tally ledgers only (no new masters); tag CA-PUSH-<id> in the narration;
-  confirmed by Tally's master ID after a re-pull; Sales 4 of the test company is now Sales 8 in Tally
-- 4i [ASSUMPTION]: ITR-6 schema of AY 2026-27 (V1.0) for later years; revenue, purchases, PBT and
-  total assets from Tally's reserved groups; closing stock not in the books read; other ITRs stored
-- 4j [ASSUMPTION]: one server process (waiting Tally requests in memory); a request no connector
-  takes in 30 s fails and is dropped, so a late connector never sends a stale push
-- 4k: the model only suggests ledger categories, kept if a known code; never on a real model yet
-- 4g [ASSUMPTION]: ECR 2.0 text layout and ESIC columns from public guides, not yet checked
+- 4h: existing ledgers only; tag CA-PUSH-<id>; confirmed by master ID; test Sales 4 is now Sales 8
+- 4i [ASSUMPTION]: ITR-6 schema AY 2026-27; figures from reserved groups; closing stock not read
+- 4j [ASSUMPTION]: one server process; a request no connector takes in 30 s is dropped
+- 4g: ECR fields and order checked against EPFO's ECR 2.0 PDFs; separator, line end, rounding and the
+  newer "re-engineered ECR" not confirmed: the portal-result records will tell
+- C: the .csi layout is unpublished: the TAN is checked from its name (FVU help), the file is passed
+  unchanged; FVU error codes come from FVU 1.2 itself (no official list); plain words need CA check
 - A: shipped values in migration 00021 (old value tables no longer read); a later start wins, then
   the firm's own; EPF ceiling by days in the month (EPFO FAQ); TDS interest by each month's 1st;
   Form 140 only for credits from 01-04-2026 [ASSUMPTION: voucher date]; Form 67 is now Form 44

@@ -65,8 +65,9 @@ func TestProfilesGetTheirDocuments(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("%s:\n got  %v\n want %v", p.name, got, want)
 		}
-		if len(v.Documents)+v.NotNeeded != 40 {
-			t.Errorf("%s: %d + %d documents, want the 40 in the list", p.name, len(v.Documents), v.NotNeeded)
+		// 42: with TDS_CSI and ESIC_TEMPLATE, uploaded on the TDS and Payroll tabs and never asked for.
+		if len(v.Documents)+v.NotNeeded != 42 {
+			t.Errorf("%s: %d + %d documents, want the 42 in the list", p.name, len(v.Documents), v.NotNeeded)
 		}
 	}
 }

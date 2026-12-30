@@ -106,14 +106,15 @@ cmd/tally-connector/  Small Windows service for web mode: relays the app's Tally
 internal/platform/    Shared: database, auth, audit log, LLM client, money
 internal/onboarding/  Spec 1: onboarding questions (JSON tree in question_sets, expr conditions)
 internal/documents/   Spec 1: uploaded document files (Store interface; local folder only for now)
-internal/portal/      Spec 2: reads GSTR-2B, filed GSTR-1/3B and Form 26AS/168 when uploaded (Portal data tab)
+internal/portal/      Spec 2: reads GSTR-2B, filed GSTR-1/3B and Form 26AS/168 when uploaded (Portal data tab);
+                      GSTR-3B figures checked by a person; .csi TAN check; what the portals said
 internal/tally/       Spec 2: pull and push
 internal/forms/       Spec 2: form preparation (fields with sources; prepare stores them; Returns tab)
 internal/books/       Spec 2: loads the synced books for a period, for forms and reconciliation
 internal/recon/       Spec 2: reconciliation (pairs, finding states, forward check)
 internal/liability/   Spec 2: liability ledger (GST set-off, TDS, carry-forward, interest)
 internal/tds/         Spec 2: Form 140 (old 26Q), FVU check, TDS rate check, Form 168 reconciliation
-internal/payroll/     Spec 2: salary register template, EPF ECR and ESIC file
+internal/payroll/     Spec 2: salary register template, EPF ECR and ESIC file (or the portal's template, matched once)
 internal/push/        Spec 2: push to Tally (CA approval, preview, tag, log, re-pull, re-run)
 internal/annual/       Spec 2: annual forms against the books (ITR-6 now)
 internal/compliance/   Compliance values: dated versions per firm, the one in force on a date (Settings page)

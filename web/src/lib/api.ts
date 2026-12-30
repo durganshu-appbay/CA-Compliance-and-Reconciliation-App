@@ -279,13 +279,34 @@ export type Gstr2bSummary = {
 }
 export type Gstr1Summary = { b2bInvoices: number; b2b: PortalTaxes; unregisteredGroups: number; notes: string[] }
 export type Gstr3bCell = { table: string; row: string; column: string; place?: string; label: string; paise: number | null }
-export type Gstr3bSummary = { cells: Gstr3bCell[]; blanks: number; notFound: string[] }
+export type Gstr3bSummary = { cells: Gstr3bCell[]; blanks: number; notFound: string[]; notRecognised?: string }
+// A person's check of the figures read from a filed GSTR-3B; origin says read, corrected or typed.
+export type Gstr3bCheck = {
+  gstin: string
+  checkedBy: string
+  checkedAt: string
+  cells: (Gstr3bCell & { origin: 'read' | 'corrected' | 'typed' })[]
+  read: number
+  corrected: number
+  typed: number
+}
 export type Form26asSummary = {
   form: '26AS' | '168'
   deductors: { part: 'I' | 'VI'; name: string; tan: string; entries: number; amountPaise: number; taxPaise: number; depositedPaise: number }[]
   unreadParts: Record<string, number>
 }
-type PortalReadBase = { id: number; documentId: number; code: string; fileName: string; gstin: string; pan: string; period: string; readBy: string; readAt: string }
+type PortalReadBase = {
+  id: number
+  documentId: number
+  code: string
+  fileName: string
+  gstin: string
+  pan: string
+  period: string
+  readBy: string
+  readAt: string
+  check?: Gstr3bCheck
+}
 export type PortalRead = PortalReadBase &
   (
     | { kind: 'gstr2b'; summary: Gstr2bSummary }
@@ -379,8 +400,10 @@ export type TdsSettings = {
   fvu: boolean
 }
 export type TdsLine = { voucher: string; date: string; party: string; pan: string; ledger: string; section: string; amountPaise: number; taxPaise: number; challan: string }
-export type TdsStatement = { fy: string; quarter: string; problems: string[]; notes: string[]; lines: TdsLine[]; unpaid: TdsLine[]; ready: boolean }
-export type FvuResult = { valid: boolean; errors: string[] | null; note: string }
+export type TdsStatement = { fy: string; quarter: string; problems: string[]; notes: string[]; csi: CsiFile | null; howToCsi: string; lines: TdsLine[]; unpaid: TdsLine[]; ready: boolean }
+export type FvuError = { line: string; record: string; code: string; message: string; plain: string }
+export type FvuResult = { valid: boolean; errors: FvuError[] | null; note: string; missing: string }
+export type CsiFile = { fileId: number; name: string; uploadedBy: string; uploadedAt: string }
 
 // Payroll returns (plan 2.3). ECR amounts are whole rupees; ESIC amounts are paise.
 export type PayrollMonth = {
@@ -489,6 +512,29 @@ export type LlmSettings = {
   serverModel: string
 }
 export type LlmSettingsInput = { provider: string; url: string; model: string; enabled: boolean; key?: string }
+
+// The ESIC portal's template and the matching of its columns (Payroll tab).
+export type EsicTemplate = {
+  fileName: string
+  uploadedAt: string | null
+  headers: string[]
+  fingerprint: string
+  suggested: string[]
+  confirmed: string[] | null
+  confirmedBy: string
+  confirmedAt: string | null
+  fields: { key: string; label: string; required: boolean }[]
+}
+// What a portal said about a file the app made.
+export type SubmissionResult = {
+  id: number
+  kind: 'ecr' | 'esic' | 'tds'
+  period: string
+  result: 'accepted' | 'rejected'
+  note: string
+  recordedBy: string
+  recordedAt: string
+}
 export const api = {
   me: () => request<User>('GET', '/me'),
   login: (email: string, password: string) => request<User>('POST', '/login', { email, password }),
@@ -565,16 +611,16 @@ export const api = {
   tdsStatement: (id: number, fy: string, quarter: string) =>
     request<TdsStatement>('GET', `/companies/${id}/tds/statement?fy=${fy}&quarter=${quarter}`),
   tdsStatementUrl: (id: number, fy: string, quarter: string) => `/api/companies/${id}/tds/statement/file?fy=${fy}&quarter=${quarter}`,
-  tdsValidate: async (id: number, fy: string, quarter: string, csi: File | null) => {
-    const res = await fetch(`/api/companies/${id}/tds/statement/fvu?fy=${fy}&quarter=${quarter}`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: csi ? await csi.arrayBuffer() : new ArrayBuffer(0),
-    })
-    if (!res.ok) throw new ApiError(res.status, (await res.text()).trim() || res.statusText)
-    return (await res.json()) as FvuResult
-  },
+  tdsValidate: (id: number, fy: string, quarter: string) =>
+    request<FvuResult>('POST', `/companies/${id}/tds/statement/fvu?fy=${fy}&quarter=${quarter}`),
+  checkGstr3b: (id: number, readId: number, body: { gstin: string; cells: Gstr3bCell[] }) =>
+    request<Gstr3bCheck>('POST', `/companies/${id}/portal/${readId}/gstr3b-check`, body),
+  esicTemplate: (id: number) => request<EsicTemplate>('GET', `/companies/${id}/payroll/esic-template`),
+  matchEsicTemplate: (id: number, fingerprint: string, fields: string[]) =>
+    request<EsicTemplate>('PUT', `/companies/${id}/payroll/esic-template/match`, { fingerprint, fields }),
+  submissionResults: (id: number) => request<SubmissionResult[]>('GET', `/companies/${id}/submission-results`),
+  recordSubmissionResult: (id: number, r: { kind: string; period: string; result: string; note: string }) =>
+    request<SubmissionResult>('POST', `/companies/${id}/submission-results`, r),
   reconRuns: (companyId: number) => request<RunSummary[]>('GET', `/companies/${companyId}/recon-runs`),
   // null when no reconciliation has been run yet (the server answers 204). Not undefined:
   // TanStack Query treats undefined data as an error.

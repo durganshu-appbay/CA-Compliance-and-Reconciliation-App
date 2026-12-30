@@ -21,7 +21,7 @@ const MaxSize = 25 << 20
 
 // Messages shown next to the upload.
 const (
-	msgType     = "This file is not a PDF, JPG, PNG, XLSX, CSV, JSON, XML or TXT file."
+	msgType     = "This file is not a PDF, JPG, PNG, XLSX, CSV, JSON, XML, TXT or CSI file."
 	msgTooLarge = "The file is larger than 25 MB."
 	msgEmpty    = "The file is empty."
 	msgName     = "The file needs a name."
@@ -41,7 +41,7 @@ func fileType(name string, data []byte) (string, bool) {
 		return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", isXLSX(data)
 	case ".csv":
 		return "text/csv", isText(data)
-	case ".txt":
+	case ".txt", ".csi":
 		return "text/plain", isText(data)
 	case ".json":
 		return "application/json", utf8.Valid(data) && json.Valid(data)

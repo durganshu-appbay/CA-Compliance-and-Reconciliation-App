@@ -256,6 +256,45 @@ func (q *Queries) InsertGSTR2BSummary(ctx context.Context, arg []InsertGSTR2BSum
 	return q.db.CopyFrom(ctx, []string{"gstr2b_summary"}, []string{"firm_id", "read_id", "part", "grp", "section", "igst_paise", "cgst_paise", "sgst_paise", "cess_paise"}, &iteratorForInsertGSTR2BSummary{rows: arg})
 }
 
+// iteratorForInsertGSTR3BCheckedValues implements pgx.CopyFromSource.
+type iteratorForInsertGSTR3BCheckedValues struct {
+	rows                 []InsertGSTR3BCheckedValuesParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertGSTR3BCheckedValues) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertGSTR3BCheckedValues) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].CheckID,
+		r.rows[0].Tbl,
+		r.rows[0].RowKey,
+		r.rows[0].Col,
+		r.rows[0].Place,
+		r.rows[0].Label,
+		r.rows[0].Paise,
+		r.rows[0].Origin,
+	}, nil
+}
+
+func (r iteratorForInsertGSTR3BCheckedValues) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertGSTR3BCheckedValues(ctx context.Context, arg []InsertGSTR3BCheckedValuesParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"gstr3b_checked_values"}, []string{"check_id", "tbl", "row_key", "col", "place", "label", "paise", "origin"}, &iteratorForInsertGSTR3BCheckedValues{rows: arg})
+}
+
 // iteratorForInsertGSTR3BValues implements pgx.CopyFromSource.
 type iteratorForInsertGSTR3BValues struct {
 	rows                 []InsertGSTR3BValuesParams

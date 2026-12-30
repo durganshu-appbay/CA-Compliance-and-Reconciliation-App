@@ -79,7 +79,9 @@ type Returns struct {
 	Problems []string   `json:"problems"` // employees left out, and why
 }
 
-// Prepare works out the ECR and ESIC lines. [ASSUMPTION] needs CA check:
+// Prepare works out the ECR and ESIC lines. The ECR's eleven fields and their order were checked on
+// 2026-12-30 against EPFO's Introduction_ECR2.0.pdf and FAQs_ECR2.0.pdf (epfo.gov.in); the separator,
+// line end and rounding are not in them. [ASSUMPTION] needs CA check:
 //   - ECR (EPFO ECR 2.0, eleven fields): wages in whole rupees, rounded half up; EPS and EDLI wages
 //     are EPF wages up to the ceiling (EPS only for EPS members), a ceiling that changes within
 //     the month taken day by day; EPF wages are capped too when the company pays PF up to the
@@ -111,6 +113,14 @@ func Prepare(emps []Employee, r Rates) Returns {
 			}
 			ee := roundShare(epf, r.EPFEmployeeBP)
 			pension := roundShare(eps, r.EPSBP)
+			// EPFO's Introduction_ECR2.0.pdf: a member with no wages has NCP days equal to the days
+			// of the month, and the employee share cannot be more than the gross wages.
+			if e.Gross == 0 && r.MonthDays > 0 && e.NCPDays != r.MonthDays {
+				out.Problems = append(out.Problems, fmt.Sprintf("%s has no wages, so the NCP days must be the days of the month (%d), not %d.", e.Name, r.MonthDays, e.NCPDays))
+			}
+			if ee > wholeRupees(e.Gross) {
+				out.Problems = append(out.Problems, fmt.Sprintf("%s: the employee share (%d) is more than the gross wages (%d); check the EPF wages.", e.Name, ee, wholeRupees(e.Gross)))
+			}
 			out.ECR = append(out.ECR, ECRLine{UAN: e.UAN, Name: e.Name, Gross: wholeRupees(e.Gross), EPFWages: epf,
 				EPSWages: eps, EDLIWages: edli, EEShare: ee, EPSShare: pension, ERShare: ee - pension, NCPDays: int64(e.NCPDays)})
 		}

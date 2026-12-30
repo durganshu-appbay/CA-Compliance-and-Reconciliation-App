@@ -178,7 +178,7 @@ func TestForm140PassesFVU(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(res.Errors) > 0 {
-		t.Fatalf("FVU errors:\n%s\nfile:\n%s", strings.Join(res.Errors, "\n"), text)
+		t.Fatalf("FVU errors:\n%+v\nfile:\n%s", res.Errors, text)
 	}
 	if csi != "" && (!res.Valid || len(res.Upload) == 0) {
 		t.Errorf("with a challan file FVU should make the upload file: %+v", res)

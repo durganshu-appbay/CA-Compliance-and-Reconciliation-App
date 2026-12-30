@@ -108,3 +108,11 @@ SELECT id, kind, field, match_key, books_paise, filed_paise, books_source, filed
 FROM findings
 WHERE run_id = $1
 ORDER BY id;
+
+-- name: CurrentGSTR3BReads :many
+-- The company's current filed-GSTR-3B reads of a month, newest first (gstin '' when the layout was
+-- not recognised: the check says which GSTIN).
+SELECT r.id, r.gstin FROM portal_reads r
+JOIN company_documents d ON d.id = r.document_id
+WHERE r.company_id = $1 AND r.kind = 'gstr3b' AND r.period = $2 AND d.removed_at IS NULL
+ORDER BY r.read_at DESC, r.id DESC;

@@ -95,7 +95,6 @@ func TestPortalUploadsAreRefusedWithAReason(t *testing.T) {
 			"This file is for GSTIN 29AABCK1234L1Z2, which is not one of this company's GSTINs."},
 		{"not a GSTR-2B", "GSTR2B", "2026-04", "2b.json", `{"hello":"world"}`, "This is not a GSTR-2B JSON file from the GST portal"},
 		{"GSTR-2B as GSTR-1", "GST_FILED", "2026-04", "1.json", twoB, "This is not a GSTR-1 JSON file"},
-		{"not a GSTR-3B", "GST_FILED", "2026-04", "3b.pdf", string(readFile(t, "../portal/gstr3b/testdata/not-gstr3b.pdf")), "This PDF was not read as a filed GSTR-3B"},
 		{"26AS of another year", "FORM168_AIS", "2026-27", "26as.txt", string(readFile(t, "../portal/form26as/testdata/form26as-2025-26.txt")),
 			"This Form 26AS is for 2025-26, not 2026-27."},
 		{"26AS of another PAN", "FORM168_AIS", "2025-26", "26as.txt",
@@ -115,5 +114,50 @@ func TestPortalUploadsAreRefusedWithAReason(t *testing.T) {
 	}
 	if rec := do(h, http.MethodGet, "/api/companies/999999/portal", "", c); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown company: %d", rec.Code)
+	}
+}
+
+// The figures of a filed GSTR-3B are checked through the API (all ~90 of them in one body); a PDF
+// whose layout is not recognised is kept for typing in, not refused.
+func TestGSTR3BCheckThroughTheAPI(t *testing.T) {
+	h, pool := newServerWithPool(t, config.Config{SessionTTL: time.Hour})
+	co, err := companies.NewService(pool).Create(context.Background(), "Test Firm", "Shree Test Traders Pvt Ltd", "AAACS1234Q", "27AAACS1234Q1Z5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := login(t, h)
+	base := "/api/companies/" + strconv.FormatInt(co.ID, 10)
+	for _, file := range []string{"gstr3b-202604.pdf", "not-gstr3b.pdf"} {
+		if rec := upload(h, base+"/document-files?code=GST_FILED&period=2026-04", file, readFile(t, "../portal/gstr3b/testdata/"+file), c); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", file, rec.Code, rec.Body)
+		}
+	}
+	var reads []struct {
+		ID      int64
+		Kind    string
+		GSTIN   string
+		Summary struct {
+			Cells         []json.RawMessage
+			NotRecognised string
+		}
+	}
+	if err := json.NewDecoder(do(h, http.MethodGet, base+"/portal", "", c).Body).Decode(&reads); err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, r := range reads {
+		if r.Kind != "gstr3b" {
+			continue
+		}
+		cells, _ := json.Marshal(r.Summary.Cells)
+		body := `{"gstin":"27AAACS1234Q1Z5","cells":` + string(cells) + `}`
+		rec := do(h, http.MethodPost, base+"/portal/"+strconv.FormatInt(r.ID, 10)+"/gstr3b-check", body, c)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"gstin":"27AAACS1234Q1Z5"`) {
+			t.Errorf("check of %q (not recognised: %q): %d %s", r.GSTIN, r.Summary.NotRecognised, rec.Code, rec.Body)
+		}
+		checked++
+	}
+	if checked != 2 {
+		t.Errorf("%d GSTR-3B reads, want 2 (one not recognised)", checked)
 	}
 }
