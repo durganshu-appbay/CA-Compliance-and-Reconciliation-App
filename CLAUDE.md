@@ -87,7 +87,7 @@ behind configuration or interfaces. Everything must build for Windows and Linux.
 
 Built so far: `cmd/server`, `internal/platform/{config,database,dbgen,auth,audit,money}`,
 `internal/server`, `internal/companies`, `internal/tally` (link, sync, books), `internal/forms/gstr1`,
-`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/payroll` (ECR, ESIC), `internal/push` (Tally push, UI pending), `internal/onboarding` (questions), `internal/documents` (uploads),
+`internal/recon` (GSTR-1, GSTR-2B, GSTR-3B, backward check), `internal/liability`, `internal/tds`, `internal/payroll` (ECR, ESIC), `internal/push` (Tally push), `internal/onboarding` (questions), `internal/documents` (uploads),
 `internal/portal` (portal downloads read on upload), `internal/books` (books loader), `internal/forms/{gstr3b,prepare}`,
 `tools/e2eserver`, `tools/tallyrecord`, `db/`, `web/` (with `web/e2e`). The rest is proposed.
 

@@ -7,6 +7,7 @@ import { FormsList } from '@/components/FormsList'
 import { OnboardingForm } from '@/components/OnboardingForm'
 import { LiabilitiesPanel } from '@/components/LiabilitiesPanel'
 import { PayrollPanel } from '@/components/PayrollPanel'
+import { PushPanel } from '@/components/PushPanel'
 import { PortalPanel } from '@/components/PortalPanel'
 import { ReconPanel } from '@/components/ReconPanel'
 import { ReturnsPanel } from '@/components/ReturnsPanel'
@@ -29,6 +30,7 @@ const tabs: { id: CompanyTab; label: string }[] = [
   { id: 'liabilities', label: 'Liabilities' },
   { id: 'tds', label: 'TDS' },
   { id: 'payroll', label: 'Payroll' },
+  { id: 'push', label: 'Push to Tally' },
   { id: 'gstr1', label: 'Reconciliation' },
 ]
 
@@ -121,6 +123,7 @@ function TabBody({ company, tab }: { company: Company; tab: CompanyTab }) {
       {tab === 'liabilities' && <LiabilitiesPanel companyId={company.id} />}
       {tab === 'tds' && <TdsPanel companyId={company.id} />}
       {tab === 'payroll' && <PayrollPanel companyId={company.id} />}
+      {tab === 'push' && <PushPanel companyId={company.id} />}
       {tab === 'gstr1' && <ReconPanel company={company} />}
     </div>
   )

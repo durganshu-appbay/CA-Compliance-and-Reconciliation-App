@@ -3,7 +3,7 @@
 ## Current step
 
 Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
-green. 4a to 4g are merged; 4h (push) is half done on branch spec2/tally-push. Step 3 (Spec 1) testing goes on.
+green. 4a to 4h are merged; 4i (annual forms) is next. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
@@ -14,16 +14,16 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - 2026-12-28/29 4a Tally pull (PR #16); 4b portal uploads read on Documents, Portal data tab (PR #17)
 - 2026-12-29 4c GST forms (#18); 4d GST recon (#19); 4e liability ledger (#20); 4f TDS: Form 140,
   FVU check, rate check, Form 168 (#21); 4g payroll: salary register, EPF ECR, ESIC (#22)
+- 2026-12-30 4h push to Tally (#23): CA-only approve and push, XML preview, tag, log, re-pull, re-run
 
 ## In progress
 
 - Every rule, threshold, due date, document condition and ledger rule is "needs CA check"
 - Spec 1 testing with the CA checklist on the real server; specimen files are outside the repo
-- 4h on spec2/tally-push (not merged): server side and tests done; Push tab UI, e2e and PR left
 
 ## Next steps
 
-1. **Exact next step:** 4h Push tab (list, propose form, preview, Approve/Push CA-only), e2e, PR; then 4i-4k
+1. **Exact next step:** 4i annual forms (ITR-6 JSON vs trial balance), then 4j connector, 4k LLM
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
