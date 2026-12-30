@@ -2,8 +2,8 @@
 
 ## Current step
 
-Step 4 of 6 (Spec 2), built in one go as agreed on 2026-12-29: a PR per sub-step, merged when CI is
-green. 4a to 4j are merged; 4k (LLM client) is next. Step 3 (Spec 1) testing goes on.
+Step 4 of 6 (Spec 2) is built: 4a to 4k merged (PRs #16 to #26), each on green CI. Next is testing
+Spec 2 with a CA and step 5 (Spec 3) when you say so. Step 3 (Spec 1) testing goes on.
 
 ## Done
 
@@ -11,12 +11,12 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 - 2026-12-22/23 Step 1 foundation (PR #2); step 2 GSTR-1 slice (PR #3); Spec 1 (PRs #4 to #15):
   45 forms, 34 rules, 47 due dates, 38 documents, UI, uploads
-- 2026-12-28/29 4a Tally pull (PR #16); 4b portal uploads read on Documents, Portal data tab (PR #17)
-- 2026-12-29 4c GST forms (#18); 4d GST recon (#19); 4e liability ledger (#20); 4f TDS: Form 140,
-  FVU check, rate check, Form 168 (#21); 4g payroll: salary register, EPF ECR, ESIC (#22)
+- 2026-12-28/29 4a Tally pull (#16); 4b portal uploads (#17); 4c GST forms (#18); 4d GST recon (#19);
+  4e liability ledger (#20); 4f TDS, Form 140, FVU, Form 168 (#21); 4g payroll ECR, ESIC (#22)
 - 2026-12-30 4h push to Tally (#23): CA-only approve and push, XML preview, tag, log, re-pull, re-run;
   4i annual forms (#24): ITR-6 JSON read on upload, compared with the trial balance (pair itr6);
-  4j web connector (#25): tally-connector service relays Tally requests over HTTPS, firm tokens
+  4j web connector (#25): tally-connector service relays Tally requests over HTTPS, firm tokens;
+  4k LLM client (#26): masking client, River job, ledger-category suggestions (hint only)
 
 ## In progress
 
@@ -25,7 +25,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 
 ## Next steps
 
-1. **Exact next step:** 4k LLM client (masking, River queue, fake server), then the Spec 2 report
+1. **Exact next step:** your review of Spec 2; a CA checks every "needs CA check" value; then Spec 3
 2. Test checklist section 10 (Portal data) on the real server; check the GSTR-3B reader on a real PDF
 3. Enter one opening bill in the test company; finish Spec 1 checklist section 7; document encryption
 
@@ -45,8 +45,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
 - Spec 2 answers (2026-12-29): PR per sub-step merged on green; my tax values stored as data, marked
   needs CA check; Tally writes only to the test company; FVU and Java allowed; payroll from a
   salary-register template; a minimal CA-only push screen; LLM client tested on a fake; ITR JSON
-- 4a: one Tally company per app company (GUID checked); River schedule off unless set; full sync
-  rewrites vouchers; revenue closes into Profit & Loss A/c yearly; [ASSUMPTION] any role may sync
+- 4a: one Tally company per app company; full sync rewrites vouchers; [ASSUMPTION] any role syncs
 - 4a, TallyPrime 7.2: `&#4;` removed; SV dates ignored, so formula filters on the 1st of a month
   (Educational Mode); deletions raise the alteration number; GSTR-1 rate from the sales ledger
 - 4b: public layouts, invented test files, AIS left out; [ASSUMPTION] GSTR-3B PDF by notified form
@@ -61,6 +60,7 @@ Code exists and its tests pass (`go test ./...` and `npm run test:e2e`, locally 
   total assets from Tally's reserved groups; closing stock not in the books read; other ITRs stored
 - 4j [ASSUMPTION]: one server process (waiting Tally requests in memory); a request no connector
   takes in 30 s fails and is dropped, so a late connector never sends a stale push
+- 4k: the model only suggests ledger categories, kept if a known code; never on a real model yet
 - 4g [ASSUMPTION]: ECR 2.0 text layout and ESIC columns from public guides, not yet checked
   against EPFO's or ESIC's official file; EPF/EPS/ESI rates and ceilings from memory (data)
 

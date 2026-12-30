@@ -66,6 +66,7 @@ export type LedgerCategory = {
   category: string
   source: 'person' | 'rule' | ''
   chosenBy: string
+  suggested: string // the language model's hint for a ledger with no category; '' when none
 }
 
 export type Company = {
@@ -463,7 +464,8 @@ export const api = {
     request<TrialBalance>('GET', `/companies/${id}/books/trial-balance?fy=${encodeURIComponent(fy)}`),
   bills: (id: number, asOf: string) => request<OpenBill[]>('GET', `/companies/${id}/books/bills?asOf=${asOf}`),
   ledgerCategories: (id: number) =>
-    request<{ ledgers: LedgerCategory[]; categories: { code: string; label: string }[] }>('GET', `/companies/${id}/books/ledgers`),
+    request<{ ledgers: LedgerCategory[]; categories: { code: string; label: string }[]; suggestions: boolean }>('GET', `/companies/${id}/books/ledgers`),
+  suggestCategories: (id: number) => request<void>('POST', `/companies/${id}/books/ledgers/suggest`),
   setLedgerCategory: (id: number, guid: string, category: string) =>
     request<void>('PUT', `/companies/${id}/books/ledgers/${encodeURIComponent(guid)}/category`, { category }),
   portal: (id: number) => request<PortalRead[]>('GET', `/companies/${id}/portal`),

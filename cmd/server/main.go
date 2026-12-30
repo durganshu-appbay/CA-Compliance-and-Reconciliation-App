@@ -37,6 +37,7 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/push"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
@@ -230,14 +231,16 @@ func (p *program) Start(service.Service) error {
 		tallyClient = tally.NewClientWithHTTP("http://tally-connector", &http.Client{Transport: relay, Timeout: 5 * time.Minute})
 	}
 	tallySvc := tally.NewService(pool, tallyClient)
-	if p.cfg.TallySyncEvery > 0 {
-		if p.river, err = tally.NewScheduler(pool, tallySvc, p.cfg.TallySyncEvery); err != nil {
+	// River runs the scheduled sync and the language model's jobs, when either is set up.
+	ai := llm.New(p.cfg.LLMURL, p.cfg.LLMModel, p.cfg.LLMKey)
+	if p.cfg.TallySyncEvery > 0 || ai != nil {
+		if p.river, err = tally.NewScheduler(pool, tallySvc, p.cfg.TallySyncEvery, ai); err != nil {
 			return err
 		}
 		if err := p.river.Start(ctx); err != nil {
 			return err
 		}
-		slog.Info("scheduled tally sync on", "every", p.cfg.TallySyncEvery)
+		slog.Info("background jobs on", "tallySyncEvery", p.cfg.TallySyncEvery, "llm", ai != nil)
 	}
 	docs := documents.NewService(pool, store)
 	portalSvc := portal.NewService(pool)

@@ -204,3 +204,18 @@ SET category = excluded.category, confirmed_by = excluded.confirmed_by, confirme
 -- name: AllTallyLinks :many
 -- Every linked company of every firm, for the scheduled sync.
 SELECT company_id, firm_id FROM tally_links ORDER BY firm_id, company_id;
+
+-- name: SaveCategorySuggestion :exec
+INSERT INTO ledger_category_suggestions (firm_id, company_id, ledger_guid, category, model)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (company_id, ledger_guid) DO UPDATE SET category = excluded.category, model = excluded.model,
+    suggested_at = now();
+
+-- name: CategorySuggestions :many
+SELECT ledger_guid, category FROM ledger_category_suggestions WHERE company_id = $1;
+
+-- name: PartyNames :many
+-- Names that must not reach the language model: the company's own, and its parties'.
+SELECT name FROM tally_ledgers
+WHERE company_id = @company_id AND primary_group IN ('Sundry Debtors', 'Sundry Creditors') AND deleted_at IS NULL
+UNION SELECT legal_name FROM companies WHERE id = @company_id;

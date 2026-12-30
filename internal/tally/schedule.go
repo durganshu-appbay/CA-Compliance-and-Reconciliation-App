@@ -13,6 +13,7 @@ import (
 
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/dbgen"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm"
 )
 
 // ScheduledSyncArgs is River's job for the scheduled sync. It carries nothing: each run syncs
@@ -54,20 +55,30 @@ func (s *Service) SyncAllChanges(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// NewScheduler returns a River client that runs SyncAllChanges every interval (plan 2.2). It
+// NewScheduler returns a River client that runs SyncAllChanges every interval (plan 2.2) when
+// every is not 0, and the language model's jobs when ai is not nil (then svc queues them). It
 // runs on the server's pool; River's tables are created by the migrations. With several
 // servers, River's leader election runs each scheduled job once.
-func NewScheduler(pool *pgxpool.Pool, svc *Service, every time.Duration) (*river.Client[pgx.Tx], error) {
+func NewScheduler(pool *pgxpool.Pool, svc *Service, every time.Duration, ai *llm.Client) (*river.Client[pgx.Tx], error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &ScheduledSyncWorker{svc: svc})
-	return river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}},
-		Workers: workers,
-		PeriodicJobs: []*river.PeriodicJob{
-			river.NewPeriodicJob(river.PeriodicInterval(every), func() (river.JobArgs, *river.InsertOpts) {
-				return ScheduledSyncArgs{}, &river.InsertOpts{MaxAttempts: 1}
-			}, nil),
-		},
-		Logger: slog.Default(),
+	if ai != nil {
+		river.AddWorker(workers, &SuggestCategoriesWorker{svc: svc, llm: ai})
+	}
+	var periodic []*river.PeriodicJob
+	if every > 0 {
+		periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(every), func() (river.JobArgs, *river.InsertOpts) {
+			return ScheduledSyncArgs{}, &river.InsertOpts{MaxAttempts: 1}
+		}, nil))
+	}
+	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}},
+		Workers:      workers,
+		PeriodicJobs: periodic,
+		Logger:       slog.Default(),
 	})
+	if err == nil && ai != nil {
+		svc.UseJobs(client)
+	}
+	return client, err
 }

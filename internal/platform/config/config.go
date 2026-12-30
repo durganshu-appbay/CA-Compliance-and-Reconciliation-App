@@ -28,10 +28,14 @@ type Config struct {
 	DocumentsDir       string        // where uploaded documents are kept; the server refuses to start without it
 	TallySyncEvery     time.Duration // how often linked companies sync their changes; 0: never (the default)
 	FVUDir             string        // the government's TDS File Validation Utility (FVU 1.2); "": not set up
+	LLMURL             string        // the language model's OpenAI-compatible server (vLLM); "": off
+	LLMModel           string        // the model it serves, such as the Gemma 4 name vLLM was started with
+	LLMKey             string        // its API key, if it has one
 }
 
 // Load reads CA_MODE, CA_DATABASE_URL, CA_MIGRATE_DATABASE_URL, CA_LISTEN_ADDR, CA_SESSION_TTL
-// CA_TALLY_URL, CA_DOCUMENTS_DIR, CA_TALLY_SYNC_EVERY and CA_FVU_DIR.
+// CA_TALLY_URL, CA_DOCUMENTS_DIR, CA_TALLY_SYNC_EVERY, CA_FVU_DIR, CA_LLM_URL, CA_LLM_MODEL and
+// CA_LLM_API_KEY.
 func Load() (Config, error) { return load(os.Getenv) }
 
 func load(getenv func(string) string) (Config, error) {
@@ -43,6 +47,12 @@ func load(getenv func(string) string) (Config, error) {
 		TallyURL:           orDefault(getenv("CA_TALLY_URL"), "http://localhost:9000"),
 		DocumentsDir:       getenv("CA_DOCUMENTS_DIR"),
 		FVUDir:             getenv("CA_FVU_DIR"),
+		LLMURL:             getenv("CA_LLM_URL"),
+		LLMModel:           getenv("CA_LLM_MODEL"),
+		LLMKey:             getenv("CA_LLM_API_KEY"),
+	}
+	if c.LLMURL != "" && c.LLMModel == "" {
+		return Config{}, errors.New("CA_LLM_MODEL is required when CA_LLM_URL is set")
 	}
 	if c.Mode != ModeOffline && c.Mode != ModeWeb {
 		return Config{}, fmt.Errorf("CA_MODE must be %q or %q", ModeOffline, ModeWeb)

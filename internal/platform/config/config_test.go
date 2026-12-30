@@ -68,3 +68,13 @@ func TestLoadRejects(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadLLMNeedsAModel(t *testing.T) {
+	if _, err := load(env(map[string]string{"CA_LLM_URL": "http://gpu:8000"})); err == nil {
+		t.Error("a model server without a model was accepted")
+	}
+	c, err := load(env(map[string]string{"CA_LLM_URL": "http://gpu:8000", "CA_LLM_MODEL": "test-model"}))
+	if err != nil || c.LLMURL != "http://gpu:8000" || c.LLMModel != "test-model" {
+		t.Errorf("config %+v, %v", c, err)
+	}
+}

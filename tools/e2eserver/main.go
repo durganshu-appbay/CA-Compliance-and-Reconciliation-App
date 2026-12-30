@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -33,6 +34,8 @@ import (
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/auth"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/config"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/database"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm"
+	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/platform/llm/llmtest"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/portal"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/push"
 	"github.com/durganshu-appbay/ca-compliance-and-reconciliation-app/internal/recon"
@@ -126,6 +129,23 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// A fake language model suggests TDS for a TDS ledger; the suggestion job runs on River.
+	model := llmtest.New(func(text string) string {
+		if strings.Contains(text, "TDS") {
+			return "tds"
+		}
+		return "unknown"
+	})
+	defer model.Close()
+	tallySvc := tally.NewService(pool, tally.NewClient(fake.URL))
+	jobs, err := tally.NewScheduler(pool, tallySvc, 0, llm.New(model.URL, "e2e-fake-model", ""))
+	if err != nil {
+		return err
+	}
+	if err := jobs.Start(ctx); err != nil {
+		return err
+	}
+	defer func() { _ = jobs.Stop(context.Background()) }()
 	cfg := config.Config{SessionTTL: time.Hour}
 	docs := documents.NewService(pool, store)
 	portalSvc := portal.NewService(pool)
@@ -133,7 +153,7 @@ func run() error {
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, Handler: server.New(cfg, server.Services{
 		Auth:       authSvc,
 		Companies:  companies.NewService(pool),
-		Tally:      tally.NewService(pool, tally.NewClient(fake.URL)),
+		Tally:      tallySvc,
 		Recon:      recon.NewService(pool),
 		Onboarding: onboarding.NewService(pool),
 		Documents:  docs,

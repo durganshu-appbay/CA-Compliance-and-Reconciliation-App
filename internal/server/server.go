@@ -94,6 +94,7 @@ func New(cfg config.Config, svc Services, static fs.FS) http.Handler {
 				r.Get("/books/bills", h.bills)
 				r.Get("/books/ledgers", h.ledgerCategories)
 				r.Put("/books/ledgers/{guid}/category", h.setLedgerCategory)
+				r.Post("/books/ledgers/suggest", h.suggestCategories)
 				r.Get("/portal", h.portalData)
 				r.Get("/prepared-forms", h.listPreparedForms)
 				r.Post("/prepared-forms", h.prepareForm)
